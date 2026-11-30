@@ -555,6 +555,13 @@ export const fr = {
       gone: "Disparue",
       full: "100 %",
     },
+    retentionStages: {
+      fresh: "Récent",
+      familiar: "Familier",
+      practiced: "Exercé",
+      seasoned: "Aguerri",
+      mastered: "Maîtrisé",
+    },
   },
   enhanceMenu: {
     defaultGroupTitle: "Competences",

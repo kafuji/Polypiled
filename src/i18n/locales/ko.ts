@@ -534,6 +534,13 @@ export const ko = {
       gone: "소실",
       full: "완전",
     },
+    retentionStages: {
+      fresh: "갓 배움",
+      familiar: "익숙함",
+      practiced: "숙련",
+      seasoned: "노련",
+      mastered: "체득",
+    },
   },
   enhanceMenu: {
     defaultGroupTitle: "기술",

@@ -516,6 +516,13 @@ export const esOverrides = {
             gone: "Desaparecido",
             full: "100%",
         },
+        retentionStages: {
+          fresh: "Reciente",
+          familiar: "Familiar",
+          practiced: "Practicado",
+          seasoned: "Curtido",
+          mastered: "Dominado",
+        },
     },
     enhanceMenu: {
         defaultGroupTitle: "Habilidades",

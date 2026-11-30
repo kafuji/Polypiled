@@ -10,16 +10,55 @@
 #define SPELLMENU_VIEW (-1)
 #define SPELLMENU_SORT (MAXSPELL) /* special menu entry */
 
-/* spell retention period, in turns; at 10% of this value, player becomes
-   eligible to reread the spellbook and regain 100% retention (the threshold
-   used to be 1000 turns, which was 10% of the original 10000 turn retention
-   period but didn't get adjusted when that period got doubled to 20000) */
-#define KEEN 20000
-/* x: need to add 1 when used for reading a spellbook rather than for hero
-   initialization; spell memory is decremented at the end of each turn,
-   including the turn on which the spellbook is read; without the extra
-   increment, the hero used to get cheated out of 1 turn of retention */
-#define incrnknow(spell, x) (svs.spl_book[spell].sp_know = KEEN + (x))
+/*
+ * Polypiled: spell memory.
+ *
+ * Each known spell has a memory stage.  The stage sets how many turns the
+ * hero keeps the spell without using it; casting it (success or failure)
+ * or rereading its book puts that count back to full.  A cast or reading
+ * at least a tenth of the stage's span after the previous review counts as
+ * a review; SPM_REVIEWS reviews move the spell up a stage.  At the top
+ * stage the spell is mastered and is never forgotten.  A spell that runs
+ * out falls back to the first stage.
+ *
+ * Everything lives in sp_know so that struct spell, and with it the save
+ * file, keeps its layout:
+ *   bits  0..13  turns left
+ *   bits 14..16  stage
+ *   bits 17..18  reviews made in this stage
+ *   bits 19..29  turns until the next cast or reading counts as a review
+ *   bit  30      set once the value is in this format; a value without it
+ *                comes from an older save and is converted when first used
+ */
+#define SPM_FORMAT 0x40000000
+#define SPM_LEFT_MASK 0x3fff
+#define SPM_STAGE_SHIFT 14
+#define SPM_STAGE_MASK 0x7
+#define SPM_REVIEW_SHIFT 17
+#define SPM_REVIEW_MASK 0x3
+#define SPM_COOL_SHIFT 19
+#define SPM_COOL_MASK 0x7ff
+
+#define SPM_MASTERED 4
+#define SPM_REVIEWS 2
+#define SPM_START_STAGE 2 /* the role's starting spells */
+
+static const int spm_span[SPM_MASTERED] = { 1500, 3000, 6000, 12000 };
+static const char *const spm_stage_name[SPM_MASTERED + 1] = {
+    "fresh", "familiar", "practiced", "seasoned", "mastered"
+};
+
+struct spell_memory {
+    int left, stage, reviews, cooldown;
+};
+
+staticfn void spm_get(int, struct spell_memory *);
+staticfn void spm_put(int, const struct spell_memory *);
+staticfn int spm_full(int);
+staticfn int spellknow(int);
+staticfn void spell_memory_learn(int, int);
+staticfn void spell_memory_review(int, boolean);
+staticfn boolean spell_is_fresh(int);
 
 #define spellev(spell) svs.spl_book[spell].sp_lev
 #define spellname(spell) OBJ_NAME(objects[spellid(spell)])
@@ -46,7 +85,6 @@ staticfn char *spellretention(int, char *);
 staticfn int throwspell(void);
 staticfn void cast_protection(void);
 staticfn void cast_chain_lightning(void);
-staticfn void spell_backfire(int);
 staticfn boolean spelleffects_check(int, int *, int *);
 staticfn const char *spelltypemnemonic(int);
 staticfn boolean can_center_spell_location(coordxy, coordxy);
@@ -407,7 +445,7 @@ learn(void)
         } else {
             Your("knowledge of %s is %s.", splname,
                  spellknow(i) ? "keener" : "restored");
-            incrnknow(i, 1);
+            spell_memory_review(i, TRUE);
             book->spestudied++;
             exercise(A_WIS, TRUE); /* extra study */
         }
@@ -425,7 +463,7 @@ learn(void)
         } else {
             svs.spl_book[i].sp_id = booktype;
             svs.spl_book[i].sp_lev = objects[booktype].oc_level;
-            incrnknow(i, 1);
+            spell_memory_learn(i, 0);
             book->spestudied++;
             if (!i)
                 /* first is always 'a', so no need to mention the letter */
@@ -562,7 +600,7 @@ study_book(struct obj *spellbook)
         for (i = 0; i < MAXSPELL; i++)
             if (spellid(i) == booktype || spellid(i) == NO_SPELL)
                 break;
-        if (spellid(i) == booktype && spellknow(i) > KEEN / 10) {
+        if (spellid(i) == booktype && spell_is_fresh(i)) {
             You("know \"%s\" quite well already.",
                 OBJ_NAME(objects[booktype]));
             /* hero has just been told what spell this book is for; it may
@@ -675,14 +713,142 @@ age_spells(void)
      * The hero's speed, rest status, conscious status etc.
      * does not alter the loss of memory.
      */
-    /* Polypiled: spells are not forgotten with time; rereading the book
-       every 20000 turns was only busywork.  Amnesia still wipes them. */
-    if (TRUE)
-        return;
-    for (i = 0; i < MAXSPELL && spellid(i) != NO_SPELL; i++)
-        if (spellknow(i))
-            decrnknow(i);
+    struct spell_memory m;
+
+    for (i = 0; i < MAXSPELL && spellid(i) != NO_SPELL; i++) {
+        spm_get(i, &m);
+        if (m.stage >= SPM_MASTERED)
+            continue;
+        if (m.cooldown > 0)
+            m.cooldown--;
+        if (m.left > 0 && !--m.left) {
+            /* forgotten: whatever had settled is gone too */
+            m.stage = m.reviews = m.cooldown = 0;
+        }
+        spm_put(i, &m);
+    }
     return;
+}
+
+/* unpack the memory of spell [i] */
+staticfn void
+spm_get(int i, struct spell_memory *m)
+{
+    int k = svs.spl_book[i].sp_know;
+
+    if (!(k & SPM_FORMAT)) {
+        /* from a save made before spell memory had stages: a plain count
+           of turns left (kept full while spells did not fade at all);
+           treat a remembered spell like a starting spell */
+        m->stage = (k > 0) ? SPM_START_STAGE : 0;
+        m->left = (k > 0) ? spm_full(m->stage) : 0;
+        m->reviews = 0;
+        m->cooldown = 0;
+        spm_put(i, m);
+        return;
+    }
+    m->left = k & SPM_LEFT_MASK;
+    m->stage = (k >> SPM_STAGE_SHIFT) & SPM_STAGE_MASK;
+    m->reviews = (k >> SPM_REVIEW_SHIFT) & SPM_REVIEW_MASK;
+    m->cooldown = (k >> SPM_COOL_SHIFT) & SPM_COOL_MASK;
+    if (m->stage > SPM_MASTERED)
+        m->stage = SPM_MASTERED;
+}
+
+staticfn void
+spm_put(int i, const struct spell_memory *m)
+{
+    int left = max(0, min(m->left, SPM_LEFT_MASK)),
+        stage = max(0, min(m->stage, SPM_MASTERED)),
+        reviews = max(0, min(m->reviews, SPM_REVIEW_MASK)),
+        cooldown = max(0, min(m->cooldown, SPM_COOL_MASK));
+
+    svs.spl_book[i].sp_know = SPM_FORMAT | left
+                              | (stage << SPM_STAGE_SHIFT)
+                              | (reviews << SPM_REVIEW_SHIFT)
+                              | (cooldown << SPM_COOL_SHIFT);
+}
+
+/* turns a spell at this stage is kept without use */
+staticfn int
+spm_full(int stage)
+{
+    return (stage >= SPM_MASTERED) ? SPM_LEFT_MASK : spm_span[stage];
+}
+
+/* turns left before spell [i] is forgotten; a mastered spell reports
+   the largest value since it never runs out */
+staticfn int
+spellknow(int i)
+{
+    struct spell_memory m;
+
+    spm_get(i, &m);
+    return m.left;
+}
+
+/* spell [i] has just been learned (or relearned) at this stage */
+staticfn void
+spell_memory_learn(int i, int stage)
+{
+    struct spell_memory m;
+
+    m.stage = max(0, min(stage, SPM_MASTERED));
+    m.reviews = 0;
+    if (m.stage >= SPM_MASTERED) {
+        m.left = SPM_LEFT_MASK;
+        m.cooldown = 0;
+    } else {
+        /* +1: memory is aged at the end of the turn of learning too */
+        m.left = spm_full(m.stage) + 1;
+        m.cooldown = spm_full(m.stage) / 10;
+    }
+    spm_put(i, &m);
+}
+
+/* spell [i] has been cast or its book reread: memory goes back to full,
+   and if enough time has passed since the last review this one counts */
+staticfn void
+spell_memory_review(int i, boolean verbose)
+{
+    struct spell_memory m;
+
+    spm_get(i, &m);
+    if (m.stage >= SPM_MASTERED)
+        return;
+    if (m.left <= 0) {
+        /* forgotten; only rereading the book brings it back */
+        spell_memory_learn(i, m.stage);
+        return;
+    }
+    if (!m.cooldown && ++m.reviews >= SPM_REVIEWS) {
+        m.stage++;
+        m.reviews = 0;
+        if (verbose) {
+            if (m.stage >= SPM_MASTERED)
+                You("have mastered %s.", spellname(i));
+            else
+                Your("grasp of %s grows firmer.", spellname(i));
+        }
+    }
+    if (m.stage >= SPM_MASTERED) {
+        spell_memory_learn(i, SPM_MASTERED);
+        return;
+    }
+    if (!m.cooldown)
+        m.cooldown = spm_full(m.stage) / 10;
+    m.left = spm_full(m.stage) + 1;
+    spm_put(i, &m);
+}
+
+/* spell [i] is not yet in the fading last fifth of its memory */
+staticfn boolean
+spell_is_fresh(int i)
+{
+    struct spell_memory m;
+
+    spm_get(i, &m);
+    return (m.stage >= SPM_MASTERED || m.left * 5 > spm_full(m.stage));
 }
 
 /* return True if spellcasting is inhibited;
@@ -1180,46 +1346,6 @@ cast_protection(void)
     }
 }
 
-/* attempting to cast a forgotten spell will cause disorientation */
-staticfn void
-spell_backfire(int spell)
-{
-    long duration = (long) ((spellev(spell) + 1) * 3), /* 6..24 */
-         old_stun = (HStun & TIMEOUT), old_conf = (HConfusion & TIMEOUT);
-
-    /* Prior to 3.4.1, only effect was confusion; it still predominates.
-     *
-     * 3.6.0: this used to override pre-existing confusion duration
-     * (cases 0..8) and pre-existing stun duration (cases 4..9);
-     * increase them instead.   (Hero can no longer cast spells while
-     * Stunned, so the potential increment to stun duration here is
-     * just hypothetical.)
-     */
-    switch (rn2(10)) {
-    case 0:
-    case 1:
-    case 2:
-    case 3:
-        make_confused(old_conf + duration, FALSE); /* 40% */
-        break;
-    case 4:
-    case 5:
-    case 6:
-        make_confused(old_conf + 2L * duration / 3L, FALSE); /* 30% */
-        make_stunned(old_stun + duration / 3L, FALSE);
-        break;
-    case 7:
-    case 8:
-        make_stunned(old_stun + 2L * duration / 3L, FALSE); /* 20% */
-        make_confused(old_conf + duration / 3L, FALSE);
-        break;
-    case 9:
-        make_stunned(old_stun + duration, FALSE); /* 10% */
-        break;
-    }
-    return;
-}
-
 staticfn boolean
 spelleffects_check(int spell, int *res, int *energy)
 {
@@ -1252,24 +1378,26 @@ spelleffects_check(int spell, int *res, int *energy)
      * Spell casting no longer affects knowledge of the spell. A
      * decrement of spell knowledge is done every turn.
      */
+    /* Polypiled: a forgotten spell can't be cast at all (it used to be
+       attempted and backfire); rereading its book brings it back */
     if (spellknow(spell) <= 0) {
-        Your("knowledge of this spell is twisted.");
-        pline("It invokes nightmarish images in your mind...");
-        spell_backfire(spell);
-        u.uen -= rnd(*energy);
-        if (u.uen < 0)
-            u.uen = 0;
-        disp.botl = TRUE;
-        *res = ECMD_TIME;
+        You("can't recall how to cast that spell.");
+        *res = ECMD_OK;
         return TRUE;
-    } else if (spellknow(spell) <= KEEN / 200) { /* 100 turns left */
-        You("strain to recall the spell.");
-    } else if (spellknow(spell) <= KEEN / 40) { /* 500 turns left */
-        You("have difficulty remembering the spell.");
-    } else if (spellknow(spell) <= KEEN / 20) { /* 1000 turns left */
-        Your("knowledge of this spell is growing faint.");
-    } else if (spellknow(spell) <= KEEN / 10) { /* 2000 turns left */
-        Your("recall of this spell is gradually fading.");
+    } else if (!spell_is_fresh(spell)) {
+        struct spell_memory m;
+        int permil;
+
+        spm_get(spell, &m);
+        permil = (int) ((long) m.left * 1000L / spm_full(m.stage));
+        if (permil <= 50)
+            You("strain to recall the spell.");
+        else if (permil <= 100)
+            You("have difficulty remembering the spell.");
+        else if (permil <= 150)
+            Your("knowledge of this spell is growing faint.");
+        else
+            Your("recall of this spell is gradually fading.");
     }
 
     if (u.uhunger <= 10 && spellid(spell) != SPE_DETECT_FOOD) {
@@ -1378,8 +1506,11 @@ spelleffects_check(int spell, int *res, int *energy)
         u.uen -= *energy / 2;
         disp.botl = TRUE;
         *res = ECMD_TIME;
+        /* even a failed attempt keeps the spell in mind */
+        spell_memory_review(spell, TRUE);
         return TRUE;
     }
+    spell_memory_review(spell, TRUE);
     return FALSE;
 }
 
@@ -1740,7 +1871,7 @@ tport_spell(int what)
             save_tport.tport_indx = i;
             svs.spl_book[i].sp_id = SPE_TELEPORT_AWAY;
             svs.spl_book[i].sp_lev = objects[SPE_TELEPORT_AWAY].oc_level;
-            svs.spl_book[i].sp_know = KEEN;
+            spell_memory_learn(i, SPM_MASTERED);
             return REMOVESPELL; /* operation needed to reverse */
         }
     } else { /* spellid(i) == SPE_TELEPORT_AWAY */
@@ -1816,8 +1947,17 @@ losespells(void)
            remaining candidates shrinks, the chance per candidate
            gets bigger; overall, exactly nzap entries are affected */
         if (rn2(n - i) < nzap) {
-            /* lose access to spell [i] */
-            spellknow(i) = 0;
+            /* lose access to spell [i]; Polypiled: and it slips back a
+               memory stage, except that a mastered spell stays */
+            struct spell_memory m;
+
+            spm_get(i, &m);
+            if (m.stage < SPM_MASTERED) {
+                m.left = m.reviews = m.cooldown = 0;
+                if (m.stage > 0)
+                    m.stage--;
+                spm_put(i, &m);
+            }
 #if 0
             /* also forget its book */
             forget_single_object(spellid(i));
@@ -2108,7 +2248,7 @@ dospellmenu(
                 splaction == SPELLMENU_DUMP ? "" : "    ",
                 "Name",
                 "Category");
-        fmt = "%-20s  %2d   %-12s %3d%% %9s";
+        fmt = "%-20s  %2d   %-12s %3d%% %-19s";
         sep = ' ';
     } else {
         Sprintf(buf, "Name\tLevel\tCategory\tFail\tRetention");
@@ -2126,7 +2266,7 @@ dospellmenu(
                 100 - percent_success(splnum),
                 spellretention(splnum, retentionbuf));
         if (wizard)
-            Sprintf(eos(buf), "%c%6d", sep, spellknow(i));
+            Sprintf(eos(buf), "%c%6d", sep, spellknow(splnum));
 
         any.a_int = splnum + 1; /* must be non-zero */
         add_menu(tmpwin, &nul_glyphinfo, &any, spellet(splnum), 0,
@@ -2286,6 +2426,17 @@ percent_success(int spell)
      */
     chance = chance * (20 - splcaster) / 15 - splcaster;
 
+    /* Polypiled: a spell in the last fifth of its memory gets harder to
+       cast as it fades, down to half the chance when nearly forgotten */
+    if (!spell_is_fresh(spell)) {
+        struct spell_memory m;
+        long full;
+
+        spm_get(spell, &m);
+        full = (long) spm_full(m.stage);
+        chance = (int) ((long) chance * (full + 5L * m.left) / (2L * full));
+    }
+
     /* Clamp to percentile */
     if (chance > 100)
         chance = 100;
@@ -2298,20 +2449,27 @@ percent_success(int spell)
 staticfn char *
 spellretention(int idx, char * outbuf)
 {
-    long turnsleft, percent, accuracy;
+    long turnsleft, full, percent, accuracy;
     int skill;
+    struct spell_memory m;
 
     skill = P_SKILL(spell_skilltype(spellid(idx)));
     skill = max(skill, P_UNSKILLED); /* restricted same as unskilled */
-    turnsleft = spellknow(idx);
+    spm_get(idx, &m);
+    turnsleft = (long) m.left;
+    full = (long) spm_full(m.stage);
     *outbuf = '\0'; /* lint suppression */
 
-    if (turnsleft < 1L) {
-        /* spell has expired; hero can't successfully cast it anymore */
+    /* Polypiled: the memory stage comes first, then how much of that
+       stage's span is left */
+    if (m.stage >= SPM_MASTERED) {
+        Strcpy(outbuf, spm_stage_name[SPM_MASTERED]);
+    } else if (turnsleft < 1L) {
+        /* spell has expired; hero can't cast it until the book is reread */
         Strcpy(outbuf, "(gone)");
-    } else if (turnsleft >= (long) KEEN) {
-        /* full retention, first turn or immediately after reading book */
-        Strcpy(outbuf, "100%");
+    } else if (turnsleft >= full) {
+        /* full retention, first turn or immediately after casting */
+        Sprintf(outbuf, "%s 100%%", spm_stage_name[m.stage]);
     } else {
         /*
          * Retention is displayed as a range of percentages of
@@ -2324,17 +2482,17 @@ spellretention(int idx, char * outbuf)
          * unskilled: 25% intervals; 1-25, 26-50, 51-75, 76-100.
          *
          * At the low end of each range, a value of N% really means
-         * (N-1)%+1 through N%; so 1% is "greater than 0, at most 200".
-         * KEEN is a multiple of 100; KEEN/100 loses no precision.
+         * (N-1)%+1 through N%.  Every span is a multiple of 100.
          */
-        percent = (turnsleft - 1L) / ((long) KEEN / 100L) + 1L;
+        percent = (turnsleft - 1L) / (full / 100L) + 1L;
         accuracy = (skill == P_EXPERT) ? 2L
                    : (skill == P_SKILLED) ? 5L
                      : (skill == P_BASIC) ? 10L
                        : 25L;
         /* round up to the high end of this range */
         percent = accuracy * ((percent - 1L) / accuracy + 1L);
-        Sprintf(outbuf, "%ld%%-%ld%%", percent - accuracy + 1L, percent);
+        Sprintf(outbuf, "%s %ld%%-%ld%%", spm_stage_name[m.stage],
+                percent - accuracy + 1L, percent);
     }
     return outbuf;
 }
@@ -2357,7 +2515,7 @@ initialspell(struct obj *obj)
     } else {
         svs.spl_book[i].sp_id = otyp;
         svs.spl_book[i].sp_lev = objects[otyp].oc_level;
-        incrnknow(i, 0);
+        spell_memory_learn(i, SPM_START_STAGE);
     }
     return;
 }
@@ -2366,13 +2524,12 @@ initialspell(struct obj *obj)
 int
 known_spell(short otyp)
 {
-    int i, k;
+    int i;
 
     for (i = 0; (i < MAXSPELL) && (spellid(i) != NO_SPELL); i++)
         if (spellid(i) == otyp) {
-            k = spellknow(i);
-            return (k > KEEN / 10) ? spe_Fresh
-                   : (k > 0) ? spe_GoingStale
+            return spell_is_fresh(i) ? spe_Fresh
+                   : (spellknow(i) > 0) ? spe_GoingStale
                      : spe_Forgotten;
         }
     return spe_Unknown;
@@ -2394,10 +2551,10 @@ spell_idx(short otyp)
 char
 force_learn_spell(short otyp)
 {
-    int i;
+    int i, knowledge = known_spell(otyp);
 
     if (otyp == SPE_BLANK_PAPER || otyp == SPE_BOOK_OF_THE_DEAD
-        || known_spell(otyp) == spe_Fresh)
+        || knowledge == spe_Fresh)
         return '\0';
 
     for (i = 0; i < MAXSPELL; i++)
@@ -2411,8 +2568,10 @@ force_learn_spell(short otyp)
        are redundant but harmless; for an unknown spell, they're essential */
     svs.spl_book[i].sp_id = otyp;
     svs.spl_book[i].sp_lev = objects[otyp].oc_level;
-    incrnknow(i, 0); /* set spl_book[i].sp_know to KEEN; unlike when learning
-                      * a spell by reading its book, we don't need to add 1 */
+    if (knowledge == spe_Unknown)
+        spell_memory_learn(i, 0);
+    else /* going stale or forgotten: refresh it, keeping its stage */
+        spell_memory_review(i, TRUE);
     return spellet(i);
 }
 

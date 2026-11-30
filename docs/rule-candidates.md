@@ -127,7 +127,8 @@ One line each, grouped by theme; `rule-changes.md` has the details.
 - No mysterious force on the way up with the Amulet.
 - Overeating means a food coma of 10 to 20 turns instead of choking to death.
 - Pw comes back about half again as fast early on.
-- Spells are not forgotten with time.
+- Spell memory has stages: unused spells fade, spaced use settles them up
+  to mastery (this replaced "spells are not forgotten with time").
 - Fire, cold and lightning destroy about half as many items.
 - A known bag of holding asks before something the hero knows would blow it
   up goes in.

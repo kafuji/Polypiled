@@ -27,7 +27,8 @@ Each change in the C source is marked with a `Polypiled:` comment, and
   plant-eating pets can find food.
 - **Character growth:** experience levels follow one smooth curve, weapon skill
   carries over within a weapon family, lowered characteristics recover with
-  time, Pw regenerates faster at low level, and spells are not forgotten.
+  time, Pw regenerates faster at low level, and spells fade when unused but
+  settle, up to mastery, with spaced use.
 - **Equipment:** worn armor counts for half its weight, missiles break less
   often, artifacts can be the secondary weapon, fire, cold and lightning
   destroy fewer items, and a bag of holding warns before an explosion it can

@@ -532,6 +532,13 @@ export const ru = {
       gone: "Утеряно",
       full: "100%",
     },
+    retentionStages: {
+      fresh: "Свежее",
+      familiar: "Знакомое",
+      practiced: "Отработанное",
+      seasoned: "Опытное",
+      mastered: "Освоено",
+    },
   },
   enhanceMenu: {
     defaultGroupTitle: "Навыки",

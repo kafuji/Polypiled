@@ -226,11 +226,41 @@ function resolveFailBand(failPercent: number): "low" | "medium" | "high" {
   return "high";
 }
 
-function resolveRetentionInfo(retentionText: string): {
+type RetentionInfo = {
   label: string;
   band: "full" | "stable" | "fading" | "gone" | "unknown";
   minPercent: number | null;
-} {
+};
+
+const retentionStageKeys = [
+  "fresh",
+  "familiar",
+  "practiced",
+  "seasoned",
+  "mastered",
+] as const;
+type RetentionStage = (typeof retentionStageKeys)[number];
+
+/** Polypiled's core puts the spell's memory stage before the percentage
+ * ("practiced 51%-75%"); a mastered spell shows the stage alone. */
+function resolveRetentionInfo(retentionText: string): RetentionInfo {
+  const normalized = normalizeMenuLine(retentionText);
+  const stageMatch = normalized.match(/^([a-z]+)\b\s*(.*)$/i);
+  const stage = stageMatch
+    ? retentionStageKeys.find((key) => key === stageMatch[1].toLowerCase())
+    : undefined;
+  if (!stage || !stageMatch) {
+    return resolveRetentionPercent(normalized);
+  }
+  const stageLabel = castMenuStrings.retentionStages[stage as RetentionStage];
+  if (stage === "mastered") {
+    return { label: stageLabel, band: "full", minPercent: 100 };
+  }
+  const info = resolveRetentionPercent(stageMatch[2] ?? "");
+  return { ...info, label: `${stageLabel} ${info.label}` };
+}
+
+function resolveRetentionPercent(retentionText: string): RetentionInfo {
   const normalizedRetention = normalizeMenuLine(retentionText);
   if (!normalizedRetention) {
     return {

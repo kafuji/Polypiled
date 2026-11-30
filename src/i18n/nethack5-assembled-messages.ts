@@ -526,12 +526,20 @@ export const assembledMessageTemplates: readonly Template[] = [
     const attacks: Readonly<Record<string, string>> = { bite: "牙", sting: "針", touch: "手", claw: "爪", kick: "足", butt: "角", spit: "つば", tentacle: "触手", hit: "攻撃", weapon: "武器", attack: "攻撃" };
     return `${who === "Its" ? "その" : `${arg(who)}の`}${attacks[attack]}には毒が塗られていた！`;
   }],
+  // spell.c spell_memory_review(): Polypiled's spell memory moves up a stage.
+  [/^You have mastered (.+?)\.$/, (spell) => `${spellName(spell)}を体得した。`],
+  [/^Your grasp of (.+?) grows firmer\.$/, (spell) => `${spellName(spell)}の記憶が定着してきた。`],
   // spell.c: a row of the spell menu.
   [/^(.+?)\s+(\d+)\s+(attack|healing|divination|enchantment|clerical|escape|matter)\s+(\d+%)\s*(.*)$/, (spell, level, school, fail, retention) => {
     const schools: Readonly<Record<string, string>> = { attack: "攻撃", healing: "回復", divination: "探知", enchantment: "付呪", clerical: "聖職", escape: "脱出", matter: "物質" };
-    // A debug-mode list adds a column with the turns left.
-    const [kept, turns] = retention.split(/\s+/);
-    return `${spellName(spell)}　レベル${level}　${schools[school]}　失敗率${fail}${kept ? `　保持率${kept === "(gone)" ? "（失効）" : kept}` : ""}${turns ? `　残り${turns}ターン` : ""}`;
+    // Polypiled puts the memory stage before the percentage; a debug-mode
+    // list adds a column with the turns left.
+    const stages: Readonly<Record<string, string>> = { fresh: "覚えたて", familiar: "覚えた", practiced: "身についた", seasoned: "熟達", mastered: "体得" };
+    const words = retention.split(/\s+/).filter(Boolean);
+    const stage = words[0] && stages[words[0]] ? stages[words.shift() as string] : "";
+    const [kept, turns] = words;
+    const memory = [stage, kept === "(gone)" ? "失効" : kept].filter(Boolean).join(" ");
+    return `${spellName(spell)}　レベル${level}　${schools[school]}　失敗率${fail}${memory ? `　記憶${memory}` : ""}${turns ? `　残り${turns}ターン` : ""}`;
   }],
   // Samurai's item names, with the ordinary name in brackets (o_init.c).
   [/^(\* )?((?:pair of )?(?:potion of )?\S+) \[([^\]]+)\](?: \(([^()]+)\))?$/, (star, name, base, look) => {

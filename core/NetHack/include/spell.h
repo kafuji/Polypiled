@@ -14,7 +14,9 @@
 struct spell {
     short sp_id;  /* spell id (== object.otyp) */
     xint16 sp_lev; /* power level */
-    int sp_know;  /* knowledge of spell */
+    int sp_know;  /* knowledge of spell; Polypiled packs the memory stage,
+                   * review count and review cooldown in here as well (see
+                   * spell.c) so that the save format stays the same */
 };
 
 enum spellknowledge {
@@ -28,9 +30,7 @@ enum spellknowledge {
 #define ALL_MAP 0x1
 #define ALL_SPELLS 0x2
 
-#define decrnknow(spell) svs.spl_book[spell].sp_know--
 #define spellid(spell) svs.spl_book[spell].sp_id
-#define spellknow(spell) svs.spl_book[spell].sp_know
 
 /* how much Pw a spell of level lvl costs to cast? */
 #define SPELL_LEV_PW(lvl) ((lvl) * 5)
