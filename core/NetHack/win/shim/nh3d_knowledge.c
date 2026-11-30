@@ -29,10 +29,10 @@
 #if defined(SHIM_GRAPHICS) && defined(__EMSCRIPTEN__)
 #include <emscripten/emscripten.h>
 
-#define NH3D_KNOWLEDGE_VERSION 2
+#define NH3D_KNOWLEDGE_VERSION 3
 
 #define NH3D_HEADER_WORDS 8
-#define NH3D_HERO_WORDS 8
+#define NH3D_HERO_WORDS 10 /* 8 before version 3 */
 #define NH3D_LEVEL_WORDS 8
 #define NH3D_CELL_WORDS 4
 #define NH3D_MONSTER_WORDS 4
@@ -521,10 +521,27 @@ nh3d_fill_light(light_source *ls, int *out)
     return TRUE;
 }
 
+/*
+ * How the hero looks by themself, as display_self() would draw them without
+ * a steed (Polypiled): a rider is drawn on top of the ridden steed. -1 when
+ * the hero cannot see themself or shows as furniture or an object.
+ */
+static int
+nh3d_hero_self_glyph(void)
+{
+    if (!canspotself())
+        return -1;
+    if ((int) U_AP_TYPE == M_AP_NOTHING)
+        return hero_glyph;
+    if ((int) U_AP_TYPE == M_AP_MONSTER)
+        return monnum_to_glyph((int) gy.youmonst.mappearance, Ugender);
+    return -1;
+}
+
 static void
 nh3d_fill_hero(int *out)
 {
-    int bits = 0, glyph = gg.gbuf[u.uy][u.ux].glyphinfo.glyph;
+    int bits = 0, glyph = gg.gbuf[u.uy][u.ux].glyphinfo.glyph, self;
 
     if (Blind)
         bits |= NH3D_HERO_BLIND;
@@ -555,6 +572,10 @@ nh3d_fill_hero(int *out)
     out[5] = glyph_is_monster(glyph) ? glyph : -1;
     out[6] = u.usteed ? (int) u.usteed->m_id : -1;
     out[7] = (u.uswallow && u.ustuck) ? (int) u.ustuck->m_id : -1;
+    /* version 3: the hero's own look, also while riding */
+    self = nh3d_hero_self_glyph();
+    out[8] = nh3d_tile(self);
+    out[9] = self;
 }
 
 /*

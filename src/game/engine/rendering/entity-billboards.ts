@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { TILE_SIZE, WALL_HEIGHT } from "../../constants";
 import { TERMINAL_MG_FLAGS } from "../../terminal/terminal-display";
-import type { TileBehaviorResult, TileMaterialKind } from "../../glyphs";
+import { classifyTileBehavior, type TileBehaviorResult, type TileMaterialKind } from "../../glyphs";
 import {
   NH3D_LUCIDE_HEART_PATH,
   NH3D_PET_HEART_COLOR,
@@ -996,6 +996,73 @@ export class EntityBillboards {
     shadow.scale.set(scaleBase, scaleBase * 0.82, 1);
   }
 
+  /**
+   * The picture a billboard of this glyph gets, as a shared-texture key and
+   * the factory that draws it (see acquireMonsterBillboardTexture).
+   */
+  private resolveBillboardTexture(
+    glyphChar: string,
+    textColor: string,
+    tileIndex: number,
+    sourceGlyph: number | null,
+    materialKind: TileMaterialKind | null,
+    showPetHeart: boolean,
+  ): { key: string; useTiles: boolean; factory: () => THREE.CanvasTexture } {
+    const canUseTranslatedTileWithoutAtlas =
+      this.dependencies.tilesetAssets.shouldUseVultureTiles() && sourceGlyph !== null;
+    const useTiles =
+      this.dependencies.engineState.clientOptions.tilesetMode === "tiles" &&
+      (tileIndex >= 0 || canUseTranslatedTileWithoutAtlas);
+    const backgroundRemovalTextureKey =
+      this.dependencies.engineState.clientOptions.tilesetBackgroundRemovalMode === "solid"
+        ? `solid:${this.dependencies.engineState.clientOptions.tilesetSolidChromaKeyColorHex}`
+        : this.dependencies.engineState.clientOptions.tilesetBackgroundRemovalMode === "none"
+          ? "none"
+          : `tile:${this.dependencies.engineState.clientOptions.tilesetBackgroundTileId}`;
+    const sourceGlyphKey =
+      sourceGlyph === null ? "none" : String(sourceGlyph);
+    const materialKindKey = materialKind ?? "none";
+    const petHeartKey = showPetHeart ? "pet-heart" : "plain";
+    const textureKey = useTiles
+      ? `tile-billboard:${tileIndex}|sg:${sourceGlyphKey}|mk:${materialKindKey}|bg:${backgroundRemovalTextureKey}`
+      : `${this.getMonsterBillboardQualityKey()}|${glyphChar}|${textColor}`;
+    const decoratedTextureKey = `${textureKey}|${petHeartKey}`;
+    const factory = () => {
+      const baseTexture = useTiles
+        ? this.dependencies.glyphTextures.createTileTexture(tileIndex, 1, true, {
+            sourceGlyph,
+            materialKind,
+          }) // Billboards use transparency.
+        : this.createMonsterBillboardTexture(glyphChar, textColor);
+      return showPetHeart
+        ? this.createPetHighlightedBillboardTexture(baseTexture)
+        : baseTexture;
+    };
+    return { key: decoratedTextureKey, useTiles, factory };
+  }
+
+  /**
+   * Take a share of the billboard picture of a monster glyph, drawn as the
+   * map draws that glyph (the hero seated on a steed, for one). Give it back
+   * with releaseMonsterBillboardTexture(key).
+   */
+  acquireGlyphBillboardTexture(
+    glyph: number,
+    tileIndex: number | null,
+  ): { key: string; texture: THREE.Texture } {
+    const behavior = classifyTileBehavior({ glyph, runtimeTileIndex: tileIndex });
+    const effectiveTile = behavior.effective.tileIndex;
+    const { key, factory } = this.resolveBillboardTexture(
+      behavior.glyphChar,
+      behavior.textColor,
+      typeof effectiveTile === "number" && Number.isFinite(effectiveTile) ? Math.trunc(effectiveTile) : -1,
+      behavior.effective.glyph,
+      behavior.materialKind,
+      false,
+    );
+    return { key, texture: this.acquireMonsterBillboardTexture(key, factory) };
+  }
+
   ensureMonsterBillboard(
     key: string,
     x: number,
@@ -1031,25 +1098,14 @@ export class EntityBillboards {
       return;
     }
     this.removeTerrainProp(key);
-    const canUseTranslatedTileWithoutAtlas =
-      this.dependencies.tilesetAssets.shouldUseVultureTiles() && normalizedSourceGlyph !== null;
-    const useTiles =
-      this.dependencies.engineState.clientOptions.tilesetMode === "tiles" &&
-      (tileIndex >= 0 || canUseTranslatedTileWithoutAtlas);
-    const backgroundRemovalTextureKey =
-      this.dependencies.engineState.clientOptions.tilesetBackgroundRemovalMode === "solid"
-        ? `solid:${this.dependencies.engineState.clientOptions.tilesetSolidChromaKeyColorHex}`
-        : this.dependencies.engineState.clientOptions.tilesetBackgroundRemovalMode === "none"
-          ? "none"
-          : `tile:${this.dependencies.engineState.clientOptions.tilesetBackgroundTileId}`;
-    const sourceGlyphKey =
-      normalizedSourceGlyph === null ? "none" : String(normalizedSourceGlyph);
-    const materialKindKey = normalizedMaterialKind ?? "none";
-    const petHeartKey = showPetHeart ? "pet-heart" : "plain";
-    const textureKey = useTiles
-      ? `tile-billboard:${tileIndex}|sg:${sourceGlyphKey}|mk:${materialKindKey}|bg:${backgroundRemovalTextureKey}`
-      : `${this.getMonsterBillboardQualityKey()}|${glyphChar}|${textColor}`;
-    const decoratedTextureKey = `${textureKey}|${petHeartKey}`;
+    const { key: decoratedTextureKey, useTiles, factory: textureFactory } = this.resolveBillboardTexture(
+      glyphChar,
+      textColor,
+      tileIndex,
+      normalizedSourceGlyph,
+      normalizedMaterialKind,
+      showPetHeart,
+    );
 
     const spriteKey = key;
     let sprite = this.monsterBillboards.get(spriteKey);
@@ -1068,21 +1124,9 @@ export class EntityBillboards {
       useVultureBillboardGrounding,
     );
     if (!sprite) {
-      const factory = () => {
-        const baseTexture = useTiles
-          ? this.dependencies.glyphTextures.createTileTexture(tileIndex, 1, true, {
-              sourceGlyph: normalizedSourceGlyph,
-              materialKind: normalizedMaterialKind,
-            }) // Billboards use transparency.
-          : this.createMonsterBillboardTexture(glyphChar, textColor);
-        return showPetHeart
-          ? this.createPetHighlightedBillboardTexture(baseTexture)
-          : baseTexture;
-      };
-
       const texture = this.acquireMonsterBillboardTexture(
         decoratedTextureKey,
-        factory,
+        textureFactory,
       );
       const material = new THREE.SpriteMaterial({
         map: texture,
@@ -1115,21 +1159,9 @@ export class EntityBillboards {
           } else if (material.map) {
             material.map.dispose();
           }
-          const factory = () => {
-            const baseTexture = useTiles
-              ? this.dependencies.glyphTextures.createTileTexture(tileIndex, 1, true, {
-                  sourceGlyph: normalizedSourceGlyph,
-                  materialKind: normalizedMaterialKind,
-                })
-              : this.createMonsterBillboardTexture(glyphChar, textColor);
-            return showPetHeart
-              ? this.createPetHighlightedBillboardTexture(baseTexture)
-              : baseTexture;
-          };
-
           material.map = this.acquireMonsterBillboardTexture(
             decoratedTextureKey,
-            factory,
+            textureFactory,
           );
           material.depthWrite = spriteDepthWrite;
           material.depthTest = spriteDepthTest;

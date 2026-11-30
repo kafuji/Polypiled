@@ -47,7 +47,7 @@ export interface FixtureFrame {
   sequence?: number;
   complete?: boolean;
   turn?: number;
-  hero?: { x: number; y: number; dx?: number; dy?: number; flags?: number; tile?: number | null; glyph?: number; steedId?: number; swallowerId?: number };
+  hero?: { x: number; y: number; dx?: number; dy?: number; flags?: number; tile?: number | null; glyph?: number; steedId?: number; swallowerId?: number; selfTile?: number | null; selfGlyph?: number };
   level?: {
     dnum?: number;
     dlevel?: number;
@@ -88,6 +88,8 @@ export function encodeKnowledgeFrame(frame: FixtureFrame): Int32Array {
     hero.steedId ?? -1,
     hero.swallowerId ?? -1,
   );
+  // Version 3 added the hero's own look.
+  if ((frame.version ?? KNOWLEDGE_FORMAT_VERSION) >= 3) words.push(tile(hero.selfTile), hero.selfGlyph ?? -1);
   const level = frame.level ?? {};
   const hostiles = level.hostiles;
   words.push(

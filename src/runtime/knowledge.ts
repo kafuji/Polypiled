@@ -10,7 +10,7 @@
  * docs/player-knowledge-interface.md.
  */
 
-export const KNOWLEDGE_FORMAT_VERSION = 2;
+export const KNOWLEDGE_FORMAT_VERSION = 3;
 
 /**
  * Version 1 had the last four level words reserved (always 0), which decode
@@ -18,17 +18,20 @@ export const KNOWLEDGE_FORMAT_VERSION = 2;
  */
 const OLDEST_READABLE_FORMAT_VERSION = 1;
 
+/** Version 3 added the hero's own look (two words) after the eight before it. */
+const HERO_SELF_FORMAT_VERSION = 3;
+
 /** Map size the frame covers; column 0 is never used by NetHack. */
 export const KNOWLEDGE_COLUMNS = 80;
 export const KNOWLEDGE_ROWS = 21;
 
 const HEADER_WORDS = 8;
-const HERO_WORDS = 8;
 const LEVEL_WORDS = 8;
 export const KNOWLEDGE_CELL_WORDS = 4;
 const MONSTER_WORDS = 4;
 const LIGHT_WORDS = 4;
-const FIXED_WORDS = HEADER_WORDS + HERO_WORDS + LEVEL_WORDS;
+const heroWords = (version: number) => (version >= HERO_SELF_FORMAT_VERSION ? 10 : 8);
+const fixedWords = (version: number) => HEADER_WORDS + heroWords(version) + LEVEL_WORDS;
 const NO_TILE = 0xffff;
 
 /** Vision bits of a cell. Lit bits are only set for locations in sight. */
@@ -155,6 +158,14 @@ export interface KnowledgeHero {
   readonly glyph: number | null;
   readonly steedId: number | null;
   readonly swallowerId: number | null;
+  /**
+   * How the hero looks by themself (version 3): the tile and monster glyph
+   * the core would draw without a steed, also while riding, when the hero's
+   * square shows the steed. Null when the hero cannot see themself, is
+   * disguised as furniture or an object, or the core is older.
+   */
+  readonly selfTileIndex: number | null;
+  readonly selfGlyph: number | null;
 }
 
 /** Special levels the core reports (version 2); see nh3d_special_level(). */
@@ -302,8 +313,9 @@ export function decodeKnowledgeCell(cells: Int32Array, index: number): Knowledge
   };
 }
 
-function decodeHero(words: Int32Array, base: number): KnowledgeHero {
+function decodeHero(words: Int32Array, base: number, version: number): KnowledgeHero {
   const flags = words[base + 3];
+  const hasSelf = version >= HERO_SELF_FORMAT_VERSION;
   return {
     x: words[base],
     y: words[base + 1],
@@ -323,6 +335,8 @@ function decodeHero(words: Int32Array, base: number): KnowledgeHero {
     glyph: words[base + 5] >= 0 ? words[base + 5] : null,
     steedId: words[base + 6] >= 0 ? words[base + 6] : null,
     swallowerId: words[base + 7] >= 0 ? words[base + 7] : null,
+    selfTileIndex: hasSelf ? tileOrNull(words[base + 8]) : null,
+    selfGlyph: hasSelf && words[base + 9] >= 0 ? words[base + 9] : null,
   };
 }
 
@@ -393,12 +407,15 @@ function decodeLight(words: Int32Array, base: number): KnowledgeLight {
  * paired with a different core falls back to its own estimates.
  */
 export function decodeKnowledgeFrame(raw: unknown): KnowledgeFrame | null {
-  if (!(raw instanceof Int32Array) || raw.length < FIXED_WORDS) return null;
+  if (!(raw instanceof Int32Array) || raw.length < HEADER_WORDS) return null;
   const words = raw;
-  if (words[0] < OLDEST_READABLE_FORMAT_VERSION || words[0] > KNOWLEDGE_FORMAT_VERSION) return null;
+  const version = words[0];
+  if (version < OLDEST_READABLE_FORMAT_VERSION || version > KNOWLEDGE_FORMAT_VERSION) return null;
+  const fixed = fixedWords(version);
+  if (words.length < fixed) return null;
   const cellCount = words[3], monsterCount = words[4], lightCount = words[5];
   if (cellCount < 0 || monsterCount < 0 || lightCount < 0) return null;
-  const cellsEnd = FIXED_WORDS + cellCount * KNOWLEDGE_CELL_WORDS;
+  const cellsEnd = fixed + cellCount * KNOWLEDGE_CELL_WORDS;
   const monstersEnd = cellsEnd + monsterCount * MONSTER_WORDS;
   const lightsEnd = monstersEnd + lightCount * LIGHT_WORDS;
   if (lightsEnd !== words.length) return null;
@@ -413,9 +430,9 @@ export function decodeKnowledgeFrame(raw: unknown): KnowledgeFrame | null {
     sequence: words[1],
     complete: (words[2] & 0x1) !== 0,
     turn: words[6],
-    hero: decodeHero(words, HEADER_WORDS),
-    level: decodeLevel(words, HEADER_WORDS + HERO_WORDS),
-    cells: words.slice(FIXED_WORDS, cellsEnd),
+    hero: decodeHero(words, HEADER_WORDS, version),
+    level: decodeLevel(words, HEADER_WORDS + heroWords(version)),
+    cells: words.slice(fixed, cellsEnd),
     monsters,
     lights,
   };
