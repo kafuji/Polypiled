@@ -521,6 +521,13 @@ export const jaOverrides: LocaleOverrides<TranslationDictionary> = {
       unknown: "不明",
       gone: "消失",
     },
+    retentionStages: {
+      fresh: "覚えたて",
+      familiar: "覚えた",
+      practiced: "身についた",
+      seasoned: "熟達",
+      mastered: "体得",
+    },
   },
   enhanceMenu: {
     defaultGroupTitle: "技能",

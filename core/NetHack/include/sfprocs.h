@@ -63,6 +63,7 @@ SF_PROTO_C(struct, objclass);
 SF_PROTO_C(struct, q_score);
 SF_PROTO_C(struct, rm);
 SF_PROTO_C(struct, spell);
+SF_PROTO_C(struct, spell_rev0);
 SF_PROTO_C(struct, stairway);
 SF_PROTO_C(struct, s_level);
 SF_PROTO_C(struct, trap);
@@ -148,6 +149,7 @@ struct sf_procs {
     SF_ENTRY_C(struct, q_score);
     SF_ENTRY_C(struct, rm);
     SF_ENTRY_C(struct, spell);
+    SF_ENTRY_C(struct, spell_rev0);
     SF_ENTRY_C(struct, stairway);
     SF_ENTRY_C(struct, s_level);
     SF_ENTRY_C(struct, trap);

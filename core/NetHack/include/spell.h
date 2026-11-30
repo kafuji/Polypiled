@@ -14,8 +14,16 @@
 struct spell {
     short sp_id;  /* spell id (== object.otyp) */
     xint16 sp_lev; /* power level */
-    int sp_know;  /* knowledge of spell */
+    int sp_know;  /* knowledge of spell: turns left before it's forgotten */
+    /* Polypiled: spell memory (savefile revision 1; see spell.c) */
+    xint16 sp_stage;   /* memory stage, 0..SPM_MASTERED */
+    xint16 sp_reviews; /* reviews made in this stage */
+    int sp_cooldown;   /* turns until the next use counts as a review */
 };
+
+#define SPELL_REV0
+#include "revision.h"
+#undef SPELL_REV0
 
 enum spellknowledge {
     spe_Forgotten  = -1, /* known but no longer castable */
@@ -28,9 +36,7 @@ enum spellknowledge {
 #define ALL_MAP 0x1
 #define ALL_SPELLS 0x2
 
-#define decrnknow(spell) svs.spl_book[spell].sp_know--
 #define spellid(spell) svs.spl_book[spell].sp_id
-#define spellknow(spell) svs.spl_book[spell].sp_know
 
 /* how much Pw a spell of level lvl costs to cast? */
 #define SPELL_LEV_PW(lvl) ((lvl) * 5)

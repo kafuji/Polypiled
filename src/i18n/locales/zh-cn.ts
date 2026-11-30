@@ -316,6 +316,7 @@ export const zhCnOverrides = {
       schoolCount: (count: number) => `${count} 个学派`,
     },
     retention: { unknown: "未知", gone: "消失", full: "100%" },
+    retentionStages: { fresh: "初学", familiar: "熟悉", practiced: "熟练", seasoned: "老练", mastered: "精通" },
   },
   enhanceMenu: {
     defaultGroupTitle: "技能",

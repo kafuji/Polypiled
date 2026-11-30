@@ -6,7 +6,7 @@ is marked with a `Polypiled:` comment.
 Many of them are checked against the real core by
 `scripts/headless/rules.test.mjs` (`npm run test:rules`, also run in CI and on
 every core build): hunger, worn armor weight, overeating, food spoilage, power
-regeneration, identification by engraving, bag of holding safety,
+regeneration, spell memory, identification by engraving, bag of holding safety,
 polypiling, pet orders, Sokoban, the thieves' den and the midway level.
 
 ## Food spoilage
@@ -344,8 +344,50 @@ The amount restored each time is unchanged. (`regen_pw()` in `allmain.c`)
 
 ## Spell memory
 
-Spells are no longer forgotten with time, so there is no rereading a book
-every 20,000 turns. Amnesia still wipes them. (`age_spells()` in `spell.c`)
+A spell fades if it is not used, and settles the more it is used. Each known
+spell has a memory stage, and the stage sets how many turns it is kept
+without use (vanilla: 20,000 turns for every spell, with use making no
+difference):
+
+| Stage | Kept unused for | Starts here |
+|---|---|---|
+| Fresh | 1,500 turns | a spell learned from a book or a god |
+| Familiar | 3,000 turns | |
+| Practiced | 6,000 turns | the role's starting spells |
+| Seasoned | 12,000 turns | |
+| Mastered | never forgotten | |
+
+- **Use keeps it.** Casting the spell, successfully or not, or rereading its
+  book fills its memory back up to the stage's span.
+- **Spaced use settles it.** A cast or reading at least a tenth of the
+  stage's span after the previous one that counted (150, 300, 600 or 1,200
+  turns) is a review; two reviews move the spell up a stage ("Your grasp of
+  ... grows firmer.", "You have mastered ..."). Casting it again sooner keeps
+  it in mind but does not count, so a spell takes at least about 4,500 turns
+  of regular use to master.
+- **Fading.** In the last fifth of its span a spell gets harder to cast, down
+  to half the success chance just before it is forgotten; the vanilla
+  messages about a fading spell come in the same stretch.
+- **Forgotten.** A spell that runs out drops back to the first stage and
+  can't be cast at all ("You can't recall how to cast that spell.", no time
+  taken; vanilla lets the hero try and suffer a backfire of confusion and
+  stun). Rereading its book brings it back.
+- **Amnesia** forgets a spell and moves it down a stage; a mastered spell is
+  kept.
+- **The spell menu** shows the stage before the retention, for example
+  `practiced 51%-75%`, and only the stage for a mastered spell.
+
+The stage, the reviews and the time until the next review counts are new
+fields of `struct spell`, which makes this savefile revision 1
+(`SAVEFILE_REVISION_LEVEL` in `patchlevel.h`). Saves from before still load:
+their spells are read in the old layout (`struct spell_rev0` in
+`revision.h`) and a remembered spell starts out practiced
+(`uplift_spell_rev0_to_spell()`). The save check accepts the old size of
+`struct spell` only from a revision 0 file, and decides the uplift from each
+file it checks (`compare_critical_bytes()` in `version.c`). The core build
+workflow checks this with a Wizard's save from the shipped core.
+(`age_spells()`, `spell_memory_review()`, `spelleffects_check()`,
+`percent_success()` in `spell.c`)
 
 ## Item destruction
 

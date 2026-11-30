@@ -715,7 +715,15 @@ restgamestate(NHFILE *nhfp)
     Sfi_q_score(nhfp, &svq.quest_status, "gamestate-quest_status");
 
     for (i = 0; i < (MAXSPELL + 1); ++i) {
-        Sfi_spell(nhfp, &svs.spl_book[i], "gamestate-spl_book");
+        /* Polypiled: a revision 0 save has no spell memory stages */
+        if (!gu.uplift_needed_rev0_to_rev1) {
+            Sfi_spell(nhfp, &svs.spl_book[i], "gamestate-spl_book");
+        } else {
+            struct spell_rev0 old_spell;
+
+            Sfi_spell_rev0(nhfp, &old_spell, "gamestate-spl_book");
+            uplift_spell_rev0_to_spell(&old_spell, &svs.spl_book[i]);
+        }
     }
     restore_artifacts(nhfp);
     restore_oracles(nhfp);

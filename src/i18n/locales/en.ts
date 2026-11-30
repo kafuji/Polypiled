@@ -536,6 +536,13 @@ export const en = {
       gone: "Gone",
       full: "100%",
     },
+    retentionStages: {
+      fresh: "Fresh",
+      familiar: "Familiar",
+      practiced: "Practiced",
+      seasoned: "Seasoned",
+      mastered: "Mastered",
+    },
   },
   enhanceMenu: {
     defaultGroupTitle: "Skills",

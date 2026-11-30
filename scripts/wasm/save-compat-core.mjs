@@ -9,6 +9,10 @@
 //     seeds /save from <save-dir>, starts the same character, and passes only
 //     if the game greets it with "welcome back" (a new game says "welcome to").
 //
+// COMPAT_ROLE picks the character (default Valkyrie; use the same in both
+// modes). With COMPAT_SPELLS set to a regular expression, restore also opens
+// the spell list and passes only if one of its rows matches it.
+//
 // <core-dir> holds nethack.js + nethack.wasm, or the public/ names nethack-5.*.
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
@@ -21,15 +25,18 @@ if (!["save", "restore"].includes(mode) || !coreDir || !saveDir) {
 }
 
 const TIMEOUT_MS = 30000;
+const ROLE = process.env.COMPAT_ROLE || "Valkyrie";
+const SPELLS = process.env.COMPAT_SPELLS ? new RegExp(process.env.COMPAT_SPELLS) : null;
 const OPTIONS =
-  "name:Compat,role:Valkyrie,race:human,gender:female,align:neutral," +
+  `name:Compat,role:${ROLE},race:human,gender:female,align:neutral,` +
   "!autopickup,pettype:none,!legacy,!tutorial,!splash_screen,windowtype:shim";
 const stem = existsSync(resolve(coreDir, "nethack.js")) ? "nethack" : "nethack-5";
 const jsPath = resolve(coreDir, `${stem}.js`);
 const wasmPath = resolve(coreDir, `${stem}.wasm`);
 
 const texts = [];
-const keys = mode === "save" ? ["s", "s", "s", "S"] : [];
+const keys = mode === "save" ? ["s", "s", "s", "S"] : SPELLS ? ["+"] : [];
+const menuRows = [];
 let mod;
 let savedFiles = [];
 let done = false;
@@ -50,9 +57,14 @@ function finish(reason) {
   const problems = texts.filter((text) =>
     /not yours|version|incompatible|corrupt|cannot|can't|couldn't|error|panic/i.test(text),
   );
-  const ok = mode === "save" ? savedFiles.length > 0 : restored;
+  const spellsOk = !SPELLS || menuRows.some((row) => SPELLS.test(row));
+  const ok = mode === "save" ? savedFiles.length > 0 : restored && spellsOk;
   console.log(
-    JSON.stringify({ mode, core: wasmPath, reason, ok, greeting, savedFiles, problems }, null, 2),
+    JSON.stringify(
+      { mode, core: wasmPath, reason, ok, greeting, savedFiles, problems, ...(SPELLS ? { menuRows } : {}) },
+      null,
+      2,
+    ),
   );
   process.exit(ok ? 0 : 1);
 }
@@ -82,6 +94,9 @@ globalThis.nethackCallback = async (name, ...args) => {
       return 0;
     case "shim_create_nhwindow":
       return 1;
+    case "shim_add_menu":
+      if (typeof args[7] === "string") menuRows.push(args[7]);
+      return 0;
     case "shim_yn_function": {
       const question = String(args[0] ?? "");
       texts.push(question);

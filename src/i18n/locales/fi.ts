@@ -526,6 +526,13 @@ export const fiOverrides: LocaleOverrides<TranslationDictionary> = {
       gone: "Poissa",
       full: "Täysi",
     },
+    retentionStages: {
+      fresh: "Tuore",
+      familiar: "Tuttu",
+      practiced: "Harjoiteltu",
+      seasoned: "Kokenut",
+      mastered: "Hallittu",
+    },
   },
   enhanceMenu: {
     defaultGroupTitle: "Taidot",

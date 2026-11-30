@@ -529,6 +529,13 @@ export const deOverrides: LocaleOverrides<TranslationDictionary> = {
       gone: "Verloren",
       full: "100%",
     },
+    retentionStages: {
+      fresh: "Neu",
+      familiar: "Vertraut",
+      practiced: "Geübt",
+      seasoned: "Erfahren",
+      mastered: "Gemeistert",
+    },
   },
   enhanceMenu: {
     defaultGroupTitle: "Fertigkeiten",

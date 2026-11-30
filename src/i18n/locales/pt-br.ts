@@ -550,6 +550,13 @@ export const ptBrOverrides = {
       gone: "Perdida",
       full: "100%",
     },
+    retentionStages: {
+      fresh: "Recente",
+      familiar: "Familiar",
+      practiced: "Praticado",
+      seasoned: "Experiente",
+      mastered: "Dominado",
+    },
   },
   enhanceMenu: {
     defaultGroupTitle: "Perícias",

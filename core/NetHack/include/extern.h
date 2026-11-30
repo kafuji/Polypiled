@@ -3153,6 +3153,7 @@ extern int study_book(struct obj *) NONNULLARG1;
 extern void book_disappears(struct obj *) NONNULLARG1;
 extern void book_substitution(struct obj *, struct obj *) NONNULLARG12;
 extern void age_spells(void);
+extern void uplift_spell_rev0_to_spell(struct spell_rev0 *, struct spell *);
 extern int dowizcast(void);
 extern int docast(void);
 extern int spell_skilltype(int);

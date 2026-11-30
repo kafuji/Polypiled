@@ -220,6 +220,24 @@ struct mystruct_rev0 {
 };
 #endif /* DEMO_UPLIFTS */
 
+#elif defined(SPELL_REV0)
+/*
+ * struct spell_rev0
+ *
+ * Polypiled: struct spell before spell memory had stages (savefile
+ * revision 0).  Revisions to 'struct spell' that it does not have:
+ *   xint16 sp_stage;
+ *   xint16 sp_reviews;
+ *   int sp_cooldown;
+ *
+ * The uplift function is uplift_spell_rev0_to_spell() in spell.c.
+ */
+struct spell_rev0 {
+    short sp_id;
+    xint16 sp_lev;
+    int sp_know;
+};
+
 #elif defined(XXX_REV0)
 
 #else

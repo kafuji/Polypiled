@@ -75,6 +75,15 @@ jobs:
           node scripts/wasm/save-compat-core.mjs save public "$RUNNER_TEMP/shipped-save"
           node scripts/wasm/save-compat-core.mjs restore core/build "$RUNNER_TEMP/shipped-save"
 
+      # A savefile revision uplift (docs/rule-changes.md, "Spell memory"):
+      # a Wizard's spells from a shipped save come back with memory stages.
+      - name: A Wizard's spells from a shipped save load in the built core
+        env:
+          COMPAT_ROLE: Wizard
+        run: |
+          node scripts/wasm/save-compat-core.mjs save public "$RUNNER_TEMP/shipped-wizard-save"
+          COMPAT_SPELLS='^force bolt .*practiced' node scripts/wasm/save-compat-core.mjs restore core/build "$RUNNER_TEMP/shipped-wizard-save"
+
       - name: Upload built core
         uses: actions/upload-artifact@v7
         with:

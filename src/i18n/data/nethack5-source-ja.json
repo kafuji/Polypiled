@@ -8358,5 +8358,6 @@
 "%s talks about mining.":"{1}は採掘の話をした。",
 "%s whickers.":"{1}はヒヒンと鳴いた。",
 "%s whinnies.":"{1}はいなないた。",
-"%s yips.":"{1}はキャンと鳴いた。"
+"%s yips.":"{1}はキャンと鳴いた。",
+"You can't recall how to cast that spell.":"その呪文の唱え方を思い出せない。"
 }

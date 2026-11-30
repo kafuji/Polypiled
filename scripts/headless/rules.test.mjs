@@ -30,6 +30,54 @@ async function wait(game, turns) {
   for (let left = turns; left > 0; left -= 20) await game.act({ keys: [...String(Math.min(20, left)), 's'] });
 }
 
+/** Wait until the game turn reaches `turn`; a monster coming into view cuts each wait short. */
+async function waitUntil(game, turn) {
+  for (let i = 0; i < 1000; i++) {
+    const now = (await game.observe({ map: false })).turn;
+    if (now >= turn) return now;
+    const result = await game.act({ keys: [...String(Math.min(20, turn - now)), 's'] });
+    if (result.prompt.kind !== 'command') await game.act({ dismiss: true });
+    // Next to a monster it has found, the hero searches only with the m prefix.
+    else if (texts(result).some(text => /Use 'm' prefix/.test(text))) await game.act({ keys: ['m', 's'] });
+  }
+  throw new Error(`turn ${turn} not reached (at ${(await game.observe({ map: false })).turn})`);
+}
+
+/** Wish for something and return it (a wished-for item may not be identified). */
+async function wishFor(game, text) {
+  const before = new Set((await game.inventory()).items.map(entry => entry.id));
+  await game.wish(text);
+  return (await game.inventory()).items.find(entry => !before.has(entry.id));
+}
+
+/** Put on a ring of slow digestion, so long waits don't starve the hero. */
+async function slowDigestion(game) {
+  const ring = await wishFor(game, 'blessed ring of slow digestion');
+  let result = await game.act({ inventory: { op: 'puton', item: ring.letter, hand: 'left' } });
+  for (let i = 0; i < 5 && result.prompt.kind !== 'command'; i++) result = await game.act({ dismiss: true });
+}
+
+/** Open the cast menu and return the row of the spell. */
+async function spellRow(game, pattern) {
+  const menu = await game.act({ keys: ['Z'] });
+  assert.equal(menu.prompt.kind, 'menu', 'Z lists the spells');
+  return { menu, row: menuItem(menu, pattern) };
+}
+
+/** Cast force bolt upward; return everything said. */
+async function castForceBolt(game) {
+  const { row } = await spellRow(game, /force bolt/);
+  let result = await game.act({ select: [{ index: row.index }] });
+  const said = texts(result);
+  if (result.prompt.kind === 'direction') result = await game.act({ move: 'up' });
+  said.push(...texts(result));
+  for (let i = 0; i < 5 && result.prompt.kind !== 'command'; i++) {
+    result = await game.act({ dismiss: true });
+    said.push(...texts(result));
+  }
+  return said;
+}
+
 describe('rule changes', { concurrency: true }, () => {
   test('Hunger: Hungry starts at 400 nutrition (vanilla 150)', async t => {
     const { game } = await debugGame(t);
@@ -113,6 +161,45 @@ describe('rule changes', { concurrency: true }, () => {
     }
     assert.ok(gains.length >= 3, `Pw came back at turns ${gains}`);
     for (let i = 1; i < gains.length; i++) assert.equal(gains[i] - gains[i - 1], 12);
+  });
+
+  test('Spell memory: a newly learned spell is forgotten after 1,500 turns unused, and then not cast at all', async t => {
+    const { game } = await debugGame(t);
+    await slowDigestion(game);
+    const book = await wishFor(game, 'blessed spellbook of force bolt');
+    let result = await useItem(game, ['r'], new RegExp(book.name.replace(/^an? /, '')));
+    for (let i = 0; i < 20 && result.prompt.kind !== 'command'; i++) result = await game.act({ dismiss: true });
+    await waitUntil(game, (await game.observe({ map: false })).turn + 5);
+
+    let { row } = await spellRow(game, /force bolt/);
+    assert.match(row.text, /fresh \d+%/);
+    await game.act({ dismiss: true });
+
+    await waitUntil(game, (await game.observe({ map: false })).turn + 1500);
+    ({ row } = await spellRow(game, /force bolt/));
+    assert.match(row.text, /\(gone\)/);
+    const before = (await game.observe({ map: false })).turn;
+    result = await game.act({ select: [{ index: row.index }] });
+    assert.ok(texts(result).includes("You can't recall how to cast that spell."), texts(result).join(' / '));
+    assert.equal((await game.observe({ map: false })).turn, before, 'no time passes');
+  });
+
+  test('Spell memory: spaced casts settle a spell a stage further', async t => {
+    const { game } = await debugGame(t, { role: 'wizard', race: 'human', gender: 'male', align: 'neutral' });
+    await slowDigestion(game);
+    let { row } = await spellRow(game, /force bolt/);
+    assert.match(row.text, /practiced 100%/, 'a starting spell begins practiced');
+    await game.act({ dismiss: true });
+
+    // A review counts a tenth of the practiced span (6,000) after the last.
+    const said = [];
+    for (let cast = 0; cast < 2; cast++) {
+      await waitUntil(game, (await game.observe({ map: false })).turn + 610);
+      said.push(...await castForceBolt(game));
+    }
+    assert.ok(said.includes('Your grasp of force bolt grows firmer.'), said.join(' / '));
+    ({ row } = await spellRow(game, /force bolt/));
+    assert.match(row.text, /seasoned 100%/);
   });
 
   test('Identification by obvious effect: engraving with a wand of striking names it', async t => {
