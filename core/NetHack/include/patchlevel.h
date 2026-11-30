@@ -51,7 +51,8 @@
  * that the source code is prepared to handle and convert properly.
  * The SAVEFILE_REVISION_LEVEL value needs to fit into an unsigned byte.
  */
-#define SAVEFILE_REVISION_LEVEL 0x00
+/* Polypiled: 1 adds spell memory stages to struct spell */
+#define SAVEFILE_REVISION_LEVEL 0x01
 
 /*
  * If two or more successive releases have compatible data files, define

@@ -21,23 +21,11 @@
  * stage the spell is mastered and is never forgotten.  A spell that runs
  * out falls back to the first stage.
  *
- * Everything lives in sp_know so that struct spell, and with it the save
- * file, keeps its layout:
- *   bits  0..13  turns left
- *   bits 14..16  stage
- *   bits 17..18  reviews made in this stage
- *   bits 19..29  turns until the next cast or reading counts as a review
- *   bit  30      set once the value is in this format; a value without it
- *                comes from an older save and is converted when first used
+ * The memory is kept in struct spell: sp_know (turns left), sp_stage,
+ * sp_reviews and sp_cooldown.  Saves from before (savefile revision 0)
+ * are converted by uplift_spell_rev0_to_spell().
  */
-#define SPM_FORMAT 0x40000000
-#define SPM_LEFT_MASK 0x3fff
-#define SPM_STAGE_SHIFT 14
-#define SPM_STAGE_MASK 0x7
-#define SPM_REVIEW_SHIFT 17
-#define SPM_REVIEW_MASK 0x3
-#define SPM_COOL_SHIFT 19
-#define SPM_COOL_MASK 0x7ff
+#define SPM_LEFT_MAX 0x7fff /* turns left reported for a mastered spell */
 
 #define SPM_MASTERED 4
 #define SPM_REVIEWS 2
@@ -730,50 +718,54 @@ age_spells(void)
     return;
 }
 
-/* unpack the memory of spell [i] */
+/* the memory of spell [i] */
 staticfn void
 spm_get(int i, struct spell_memory *m)
 {
-    int k = svs.spl_book[i].sp_know;
+    const struct spell *sp = &svs.spl_book[i];
 
-    if (!(k & SPM_FORMAT)) {
-        /* from a save made before spell memory had stages: a plain count
-           of turns left (kept full while spells did not fade at all);
-           treat a remembered spell like a starting spell */
-        m->stage = (k > 0) ? SPM_START_STAGE : 0;
-        m->left = (k > 0) ? spm_full(m->stage) : 0;
-        m->reviews = 0;
-        m->cooldown = 0;
-        spm_put(i, m);
-        return;
-    }
-    m->left = k & SPM_LEFT_MASK;
-    m->stage = (k >> SPM_STAGE_SHIFT) & SPM_STAGE_MASK;
-    m->reviews = (k >> SPM_REVIEW_SHIFT) & SPM_REVIEW_MASK;
-    m->cooldown = (k >> SPM_COOL_SHIFT) & SPM_COOL_MASK;
-    if (m->stage > SPM_MASTERED)
-        m->stage = SPM_MASTERED;
+    m->left = sp->sp_know;
+    m->stage = max(0, min((int) sp->sp_stage, SPM_MASTERED));
+    m->reviews = sp->sp_reviews;
+    m->cooldown = sp->sp_cooldown;
 }
 
 staticfn void
 spm_put(int i, const struct spell_memory *m)
 {
-    int left = max(0, min(m->left, SPM_LEFT_MASK)),
-        stage = max(0, min(m->stage, SPM_MASTERED)),
-        reviews = max(0, min(m->reviews, SPM_REVIEW_MASK)),
-        cooldown = max(0, min(m->cooldown, SPM_COOL_MASK));
+    struct spell *sp = &svs.spl_book[i];
 
-    svs.spl_book[i].sp_know = SPM_FORMAT | left
-                              | (stage << SPM_STAGE_SHIFT)
-                              | (reviews << SPM_REVIEW_SHIFT)
-                              | (cooldown << SPM_COOL_SHIFT);
+    sp->sp_know = max(0, min(m->left, SPM_LEFT_MAX));
+    sp->sp_stage = (xint16) max(0, min(m->stage, SPM_MASTERED));
+    sp->sp_reviews = (xint16) max(0, m->reviews);
+    sp->sp_cooldown = max(0, m->cooldown);
 }
 
 /* turns a spell at this stage is kept without use */
 staticfn int
 spm_full(int stage)
 {
-    return (stage >= SPM_MASTERED) ? SPM_LEFT_MASK : spm_span[stage];
+    return (stage >= SPM_MASTERED) ? SPM_LEFT_MAX : spm_span[stage];
+}
+
+/* reading a save from before spell memory had stages (revision 0):
+   sp_know was a plain count of turns left, which Polypiled kept full
+   while spells did not fade; a remembered spell starts out like a
+   starting spell */
+void
+uplift_spell_rev0_to_spell(struct spell_rev0 *rev0, struct spell *rev1)
+{
+    rev1->sp_id = rev0->sp_id;
+    rev1->sp_lev = rev0->sp_lev;
+    rev1->sp_reviews = 0;
+    rev1->sp_cooldown = 0;
+    if (rev0->sp_id != NO_SPELL && rev0->sp_know > 0) {
+        rev1->sp_stage = SPM_START_STAGE;
+        rev1->sp_know = spm_full(SPM_START_STAGE);
+    } else {
+        rev1->sp_stage = 0;
+        rev1->sp_know = (rev0->sp_id != NO_SPELL) ? 0 : rev0->sp_know;
+    }
 }
 
 /* turns left before spell [i] is forgotten; a mastered spell reports
@@ -796,7 +788,7 @@ spell_memory_learn(int i, int stage)
     m.stage = max(0, min(stage, SPM_MASTERED));
     m.reviews = 0;
     if (m.stage >= SPM_MASTERED) {
-        m.left = SPM_LEFT_MASK;
+        m.left = SPM_LEFT_MAX;
         m.cooldown = 0;
     } else {
         /* +1: memory is aged at the end of the turn of learning too */

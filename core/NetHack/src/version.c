@@ -780,8 +780,24 @@ compare_critical_bytes(NHFILE *nhfp, int *idx_1st_mismatch, unsigned long utdfla
         Sfi_uchar(nhfp, &cscbuf[i], "critical_sizes");
     }
 
+#ifndef SFCTOOL
+    /* Polypiled: decide the uplift from this file alone (the flag used to
+       be left set by an older bones file), and before the sizes below, so
+       that a struct which grew in the newer revision can be accepted at
+       its old size */
+    gu.uplift_needed_rev0_to_rev1 = 0;
+    if (file_csc_count == cnt
+        && cscbuf[cnt - 1] != critical_sizes[cnt - 1].ucsize)
+        (void) revision_increment(cscbuf[cnt - 1], file_csc_count, cscbuf);
+#endif
+
     for (i = 1; i < cnt; ++i) {
 #ifndef SFCTOOL
+        /* Polypiled: revision 0 had the smaller struct spell */
+        if (gu.uplift_needed_rev0_to_rev1
+            && !strcmp(critical_sizes[i].nm, "struct spell")
+            && cscbuf[i] == (uchar) sizeof (struct spell_rev0))
+            continue;
         if (cscbuf[i] != critical_sizes[i].ucsize && i == cnt - 1) {
             /* SAVEFILE_REVISION_LEVEL mismatch; attempt to deal with it */
             int file_rev_level = cscbuf[i];

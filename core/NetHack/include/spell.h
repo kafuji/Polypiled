@@ -14,10 +14,16 @@
 struct spell {
     short sp_id;  /* spell id (== object.otyp) */
     xint16 sp_lev; /* power level */
-    int sp_know;  /* knowledge of spell; Polypiled packs the memory stage,
-                   * review count and review cooldown in here as well (see
-                   * spell.c) so that the save format stays the same */
+    int sp_know;  /* knowledge of spell: turns left before it's forgotten */
+    /* Polypiled: spell memory (savefile revision 1; see spell.c) */
+    xint16 sp_stage;   /* memory stage, 0..SPM_MASTERED */
+    xint16 sp_reviews; /* reviews made in this stage */
+    int sp_cooldown;   /* turns until the next use counts as a review */
 };
+
+#define SPELL_REV0
+#include "revision.h"
+#undef SPELL_REV0
 
 enum spellknowledge {
     spe_Forgotten  = -1, /* known but no longer castable */

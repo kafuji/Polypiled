@@ -733,6 +733,7 @@ void norm_ptrs_rm(struct rm *d_rm);
 void norm_ptrs_s_level(struct s_level *d_s_level);
 void norm_ptrs_skills(struct skills *d_skills);
 void norm_ptrs_spell(struct spell *d_spell);
+void norm_ptrs_spell_rev0(struct spell_rev0 *d_spell_rev0);
 void norm_ptrs_stairway(struct stairway *d_stairway);
 void norm_ptrs_trap(struct trap *d_trap);
 void norm_ptrs_u_conduct(struct u_conduct *d_u_conduct);
@@ -1066,6 +1067,11 @@ norm_ptrs_skills(struct skills *d_skills UNUSED)
 
 void
 norm_ptrs_spell(struct spell *d_spell UNUSED)
+{
+}
+
+void
+norm_ptrs_spell_rev0(struct spell_rev0 *d_spell_rev0 UNUSED)
 {
 }
 

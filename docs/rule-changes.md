@@ -377,11 +377,17 @@ difference):
 - **The spell menu** shows the stage before the retention, for example
   `practiced 51%-75%`, and only the stage for a mastered spell.
 
-The stage, the reviews and the time until the next review counts are kept in
-the spell's existing memory counter, so the save format is unchanged; a
-spell from an older save starts out practiced. (`age_spells()`,
-`spell_memory_review()`, `spelleffects_check()`, `percent_success()` in
-`spell.c`)
+The stage, the reviews and the time until the next review counts are new
+fields of `struct spell`, which makes this savefile revision 1
+(`SAVEFILE_REVISION_LEVEL` in `patchlevel.h`). Saves from before still load:
+their spells are read in the old layout (`struct spell_rev0` in
+`revision.h`) and a remembered spell starts out practiced
+(`uplift_spell_rev0_to_spell()`). The save check accepts the old size of
+`struct spell` only from a revision 0 file, and decides the uplift from each
+file it checks (`compare_critical_bytes()` in `version.c`). The core build
+workflow checks this with a Wizard's save from the shipped core.
+(`age_spells()`, `spell_memory_review()`, `spelleffects_check()`,
+`percent_success()` in `spell.c`)
 
 ## Item destruction
 

@@ -156,6 +156,7 @@ extern void sfi_you(NHFILE *, struct you *, const char *);
 extern void sfi_mvitals(NHFILE *, struct mvitals *, const char *);
 extern void sfi_q_score(NHFILE *, struct q_score *, const char *);
 extern void sfi_spell(NHFILE *, struct spell *, const char *);
+extern void sfi_spell_rev0(NHFILE *, struct spell_rev0 *, const char *);
 extern void sfi_dest_area(NHFILE *, struct dest_area *, const char *);
 extern void sfi_levelflags(NHFILE *, struct levelflags *, const char *);
 extern void sfi_rm(NHFILE *, struct rm *, const char *);
@@ -294,6 +295,7 @@ extern void sfi_mystruct_rev0(NHFILE *, struct mystruct_rev0 *, const char *);
 #define Sfi_mvitals(a,b,c) sfi_mvitals(a, b, c)
 #define Sfi_q_score(a,b,c) sfi_q_score(a, b, c)
 #define Sfi_spell(a,b,c) sfi_spell(a, b, c)
+#define Sfi_spell_rev0(a,b,c) sfi_spell_rev0(a, b, c)
 #define Sfi_dest_area(a,b,c) sfi_dest_area(a, b, c)
 #define Sfi_levelflags(a,b,c) sfi_levelflags(a, b, c)
 #define Sfi_rm(a,b,c) sfi_rm(a, b, c)
@@ -436,6 +438,7 @@ extern void sfi_mystruct_rev0(NHFILE *, struct mystruct_rev0 *, const char *);
     struct q_score *      : sfi_q_score,       \
     struct rm *           : sfi_rm,            \
     struct spell *        : sfi_spell,         \
+    struct spell_rev0 *   : sfi_spell_rev0,    \
     struct stairway *     : sfi_stairway,      \
     struct s_level *      : sfi_s_level,       \
     struct trap *         : sfi_trap,          \
@@ -558,6 +561,7 @@ extern void sfi_mystruct_rev0(NHFILE *, struct mystruct_rev0 *, const char *);
 #define Sfi_mvitals(a,b,c) sfi(a, b, c)
 #define Sfi_q_score(a,b,c) sfi(a, b, c)
 #define Sfi_spell(a,b,c) sfi(a, b, c)
+#define Sfi_spell_rev0(a,b,c) sfi(a, b, c)
 #define Sfi_dest_area(a,b,c) sfi(a, b, c)
 #define Sfi_levelflags(a,b,c) sfi(a, b, c)
 #define Sfi_rm(a,b,c) sfi(a, b, c)
