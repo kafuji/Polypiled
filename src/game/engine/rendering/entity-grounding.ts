@@ -38,6 +38,7 @@ export interface EntityGroundingDependencies {
     | "entityBlobShadows"
     | "ensureEntityBlobShadowTexture"
     | "acquireMonsterBillboardTexture"
+    | "acquireGlyphBillboardTexture"
     | "releaseMonsterBillboardTexture"
   >;
   readonly lighting: Pick<Lighting, "patchMaterialForVignette">;
@@ -51,6 +52,16 @@ export interface EntityGroundingDependencies {
   readonly readConditionMask: () => number;
   /** Name of the trap under the hero, from the floor report. */
   readonly readTrapHere: () => string | null;
+  /**
+   * How the hero looks by themself, from the core: shown on top of the
+   * steed while riding, since the hero's square shows only the steed.
+   */
+  readonly readHeroSelfLook: () => HeroSelfLook | null;
+}
+
+export interface HeroSelfLook {
+  readonly glyph: number;
+  readonly tileIndex: number | null;
 }
 
 interface AppliedPose {
@@ -126,9 +137,8 @@ export class EntityGrounding {
 
   private lastNowMs: number | null = null;
 
-  private heldHeroTextureKey: string | null = null;
-
-  private heroScale = new THREE.Vector2(1, 1);
+  /** The rider's picture and its shared-texture key. */
+  private riderTexture: { key: string; texture: THREE.Texture } | null = null;
 
   private rider: THREE.Sprite | null = null;
 
@@ -310,10 +320,7 @@ export class EntityGrounding {
       this.rider.material.dispose();
       this.rider = null;
     }
-    if (this.heldHeroTextureKey) {
-      this.dependencies.entityBillboards.releaseMonsterBillboardTexture(this.heldHeroTextureKey);
-      this.heldHeroTextureKey = null;
-    }
+    this.releaseRiderTexture();
     this.contactTexture?.dispose();
     this.contactTexture = null;
   }
@@ -695,33 +702,17 @@ export class EntityGrounding {
     }
   }
 
+  /**
+   * While the hero's square shows a ridden steed, seat the hero on it. The
+   * hero's picture comes from the core's own report of how the hero looks,
+   * never from what an earlier square happened to show.
+   */
   private syncRider(heroSprite: THREE.Sprite | null): void {
-    if (!heroSprite) {
-      this.hideRider();
-      return;
-    }
-    const glyph = typeof heroSprite.userData.sourceGlyph === "number" ? heroSprite.userData.sourceGlyph : null;
+    const glyph = typeof heroSprite?.userData.sourceGlyph === "number" ? heroSprite.userData.sourceGlyph : null;
     const kind = glyph === null ? null : getGlyphCatalogEntry(glyph)?.kind ?? null;
-    const textureKey = typeof heroSprite.userData.textureKey === "string" ? heroSprite.userData.textureKey : "";
-    if (kind !== "ridden") {
-      // Remember the hero's own picture to seat it on a steed later.
-      if (textureKey && textureKey !== this.heldHeroTextureKey) {
-        const material = heroSprite.material;
-        if (material instanceof THREE.SpriteMaterial && material.map) {
-          const map = material.map;
-          this.dependencies.entityBillboards.acquireMonsterBillboardTexture(textureKey, () => map as THREE.CanvasTexture);
-          if (this.heldHeroTextureKey) {
-            this.dependencies.entityBillboards.releaseMonsterBillboardTexture(this.heldHeroTextureKey);
-          }
-          this.heldHeroTextureKey = textureKey;
-        }
-      }
-      this.heroScale.set(Math.abs(heroSprite.scale.x), Math.abs(heroSprite.scale.y));
-      this.hideRider();
-      return;
-    }
-    const heroTexture = this.heldHeroTexture();
-    if (!heroTexture) {
+    const look = heroSprite && kind === "ridden" ? this.dependencies.readHeroSelfLook() : null;
+    const texture = look ? this.riderTextureFor(look) : null;
+    if (!heroSprite || !texture) {
       this.hideRider();
       return;
     }
@@ -735,8 +726,8 @@ export class EntityGrounding {
       this.rider = rider;
     }
     const material = rider.material;
-    if (material.map !== heroTexture) {
-      material.map = heroTexture;
+    if (material.map !== texture) {
+      material.map = texture;
       material.needsUpdate = true;
     }
     const steedMaterial = heroSprite.material;
@@ -745,37 +736,67 @@ export class EntityGrounding {
       material.depthTest = steedMaterial.depthTest;
       material.alphaTest = steedMaterial.alphaTest;
     }
-    const riderScaleY = this.heroScale.y || Math.abs(heroSprite.scale.y);
-    rider.scale.set(this.heroScale.x || Math.abs(heroSprite.scale.x), riderScaleY, 1);
+    // Square tiles share one billboard size; Vulture pictures are sized by
+    // their pixels, so the hero keeps their own size against the steed's.
+    const steedScaleX = Math.abs(heroSprite.scale.x);
+    const steedScaleY = Math.abs(heroSprite.scale.y);
+    let riderScaleX = steedScaleX;
+    let riderScaleY = steedScaleY;
+    if (this.dependencies.tilesetAssets.shouldUseVultureTiles()) {
+      const steedImage = steedMaterial instanceof THREE.SpriteMaterial ? steedMaterial.map?.image : null;
+      const riderImage = texture.image as { width?: number; height?: number } | undefined;
+      const steedWidth = Number(steedImage?.width) || 0;
+      const steedHeight = Number(steedImage?.height) || 0;
+      const riderWidth = Number(riderImage?.width) || 0;
+      const riderHeight = Number(riderImage?.height) || 0;
+      if (steedWidth > 0 && steedHeight > 0 && riderWidth > 0 && riderHeight > 0) {
+        riderScaleX = steedScaleX * (riderWidth / steedWidth);
+        riderScaleY = steedScaleY * (riderHeight / steedHeight);
+      }
+    }
+    rider.scale.set(riderScaleX, riderScaleY, 1);
     rider.position.copy(heroSprite.position);
     rider.center.set(
       heroSprite.center.x,
-      heroSprite.center.y - (RIDER_RISE * Math.abs(heroSprite.scale.y)) / Math.max(1e-6, riderScaleY),
+      heroSprite.center.y - (RIDER_RISE * steedScaleY) / Math.max(1e-6, riderScaleY),
     );
     rider.renderOrder = heroSprite.renderOrder + 0.02;
     rider.visible = heroSprite.visible;
     this.riding = true;
   }
 
-  private heldHeroTexture(): THREE.Texture | null {
-    if (!this.heldHeroTextureKey) return null;
-    let texture: THREE.Texture | null = null;
-    // Peek without changing the count: acquire then release.
+  /**
+   * The billboard picture of the hero's own look. Taken afresh each frame
+   * (the shared texture is reused) so a tileset change reaches the rider;
+   * the new share is taken before the old one is given back.
+   */
+  private riderTextureFor(look: HeroSelfLook): THREE.Texture | null {
+    let acquired: { key: string; texture: THREE.Texture };
     try {
-      texture = this.dependencies.entityBillboards.acquireMonsterBillboardTexture(this.heldHeroTextureKey, () => {
-        throw new Error("hero texture gone");
-      });
-      this.dependencies.entityBillboards.releaseMonsterBillboardTexture(this.heldHeroTextureKey);
-    } catch {
-      this.heldHeroTextureKey = null;
+      acquired = this.dependencies.entityBillboards.acquireGlyphBillboardTexture(look.glyph, look.tileIndex);
+    } catch (error) {
+      console.warn("Failed to draw the hero on their steed", error);
+      this.releaseRiderTexture();
       return null;
     }
-    return texture;
+    this.releaseRiderTexture();
+    this.riderTexture = acquired;
+    return acquired.texture;
+  }
+
+  private releaseRiderTexture(): void {
+    if (!this.riderTexture) return;
+    this.dependencies.entityBillboards.releaseMonsterBillboardTexture(this.riderTexture.key);
+    this.riderTexture = null;
   }
 
   private hideRider(): void {
     this.riding = false;
-    if (this.rider) this.rider.visible = false;
+    if (this.rider) {
+      this.rider.visible = false;
+      this.rider.material.map = null;
+    }
+    this.releaseRiderTexture();
   }
 
   private metricsFor(texture: THREE.Texture): SpriteAlphaMetrics {

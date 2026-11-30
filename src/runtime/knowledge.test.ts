@@ -7,7 +7,7 @@ describe("knowledge frames", () => {
     const frame = decodeKnowledgeFrame(encodeKnowledgeFrame({
       sequence: 7,
       turn: 1234,
-      hero: { x: 10, y: 5, dx: -1, dy: 1, flags: 0x0001 | 0x0080, tile: 340, glyph: 12, steedId: 55 },
+      hero: { x: 10, y: 5, dx: -1, dy: 1, flags: 0x0001 | 0x0080, tile: 340, glyph: 12, steedId: 55, selfTile: 341, selfGlyph: 13 },
       level: { dnum: 2, dlevel: 3, depth: 4, flags: 0x01 | 0x20 },
       cells: [{
         x: 79, y: 20,
@@ -30,7 +30,7 @@ describe("knowledge frames", () => {
     expect(frame!.sequence).toBe(7);
     expect(frame!.complete).toBe(true);
     expect(frame!.turn).toBe(1234);
-    expect(frame!.hero).toMatchObject({ x: 10, y: 5, dx: -1, dy: 1, blind: true, riding: true, hallucinating: false, tileIndex: 340, glyph: 12, steedId: 55, swallowerId: null });
+    expect(frame!.hero).toMatchObject({ x: 10, y: 5, dx: -1, dy: 1, blind: true, riding: true, hallucinating: false, tileIndex: 340, glyph: 12, steedId: 55, swallowerId: null, selfTileIndex: 341, selfGlyph: 13 });
     expect(frame!.level).toMatchObject({ dnum: 2, dlevel: 3, depth: 4, mines: true, inShop: true, sokoban: false });
     expect(decodeKnowledgeCell(frame!.cells, 0)).toEqual({
       x: 79, y: 20,
@@ -75,8 +75,18 @@ describe("knowledge frames", () => {
     });
   });
 
+  it("reads version 2 frames, which have no words for the hero's own look", () => {
+    const frame = decodeKnowledgeFrame(encodeKnowledgeFrame({
+      version: 2,
+      hero: { x: 4, y: 6, glyph: 12, steedId: 55, swallowerId: 9 },
+      level: { dlevel: 7, special: 2 },
+    }));
+    expect(frame!.hero).toMatchObject({ x: 4, y: 6, glyph: 12, steedId: 55, swallowerId: 9, selfTileIndex: null, selfGlyph: null });
+    expect(frame!.level).toMatchObject({ dlevel: 7, specialLevel: "castle" });
+  });
+
   it("refuses frames of another format or with a wrong length", () => {
-    expect(decodeKnowledgeFrame(encodeKnowledgeFrame({ version: 3 }))).toBeNull();
+    expect(decodeKnowledgeFrame(encodeKnowledgeFrame({ version: 4 }))).toBeNull();
     expect(decodeKnowledgeFrame(encodeKnowledgeFrame({ version: 0 }))).toBeNull();
     const words = encodeKnowledgeFrame({ cells: [{ x: 1, y: 1 }] });
     expect(decodeKnowledgeFrame(words.slice(0, words.length - 1))).toBeNull();

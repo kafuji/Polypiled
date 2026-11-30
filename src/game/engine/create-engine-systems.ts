@@ -543,6 +543,10 @@ export function createEngineSystems(coordinator: EngineCoordinator): EngineSyste
     get entityMovement() { return entityMovement; },
     readConditionMask: () => playerStatus.statusConditionMask,
     readTrapHere: () => useGameStore.getState().floorHere?.trap ?? null,
+    readHeroSelfLook: () => {
+      const hero = playerKnowledge.hero;
+      return hero?.selfGlyph != null ? { glyph: hero.selfGlyph, tileIndex: hero.selfTileIndex } : null;
+    },
   });
   const playerWeaponOverlay: PlayerWeaponOverlay = new PlayerWeaponOverlay({
     get camera() { return camera; },
