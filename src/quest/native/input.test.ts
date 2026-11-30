@@ -5,7 +5,7 @@ function fixture() {
   const state: QuestInputState = {
     engineController: controller, loadingVisible: false, uiBlockingVisible: false, connectionState: "running",
     question: null, directionQuestion: null, infoMenu: null, inventory: { visible: false }, textInput: null,
-    positionInputActive: false, newGamePrompt: { visible: false }, gameOver: { active: false }, numberPadModeEnabled: true,
+    positionInputActive: false, newGamePrompt: { visible: false }, gameOver: { active: false },
   };
   const ui: QuestInputUi = { hasBlockingOverlay: false, editableFocused: false, dispatchKey: vi.fn() };
   return { controller, state, ui };
@@ -36,18 +36,14 @@ describe("native Quest input", () => {
     expect(parseQuestCommand({ type: "move", dx: -1, dy: 1 })).toEqual({ type: "move", dx: -1, dy: 1 });
   });
 
-  it("maps eight map directions in both runtime keypad settings", () => {
-    expect([-1, 0, 1].flatMap((dy) => [-1, 0, 1].filter((dx) => dx || dy).map((dx) => questDirectionKey(dx, dy, true))).join("")).toBe("78946123");
-    expect([-1, 0, 1].flatMap((dy) => [-1, 0, 1].filter((dx) => dx || dy).map((dx) => questDirectionKey(dx, dy, false))).join("")).toBe("ykuhlbjn");
+  it("maps eight map directions to the core's number pad digits", () => {
+    expect([-1, 0, 1].flatMap((dy) => [-1, 0, 1].filter((dx) => dx || dy).map((dx) => questDirectionKey(dx, dy))).join("")).toBe("78946123");
   });
 
   it("submits one movement with explicit numpad intent", () => {
     const f = fixture();
     expect(routeQuestCommand({ type: "move", dx: 1, dy: -1 }, f.state, f.ui).accepted).toBe(true);
     expect(f.controller.sendInput).toHaveBeenCalledExactlyOnceWith("Numpad9");
-    f.state.numberPadModeEnabled = false;
-    routeQuestCommand({ type: "move", dx: 1, dy: -1 }, f.state, f.ui);
-    expect(f.controller.sendInput).toHaveBeenLastCalledWith("u");
   });
 
   it("blocks movement across loading, startup, game over and every modal owner", () => {

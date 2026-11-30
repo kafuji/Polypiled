@@ -21,7 +21,7 @@ const stem = existsSync(resolve(coreDir, "nethack.js")) ? "nethack" : "nethack-5
 const NAME = "InvKit";
 const OPTIONS =
   `name:${NAME},role:Valkyrie,race:human,gender:female,align:neutral,` +
-  "!autopickup,pettype:none,!legacy,!tutorial,!splash_screen,number_pad:1,windowtype:shim,playmode:debug";
+  "!autopickup,pettype:none,!legacy,!tutorial,!splash_screen,windowtype:shim,playmode:debug";
 
 /*
  * The script, run at command prompts. "wish" asks ^W; the others go to the
@@ -207,8 +207,7 @@ function finish(reason) {
     category: "manual",
     displayName: NAME,
     playMode: "debug",
-    // the app resumes with these: the shell expects the number pad, as in its own new games
-    initOptions: ["number_pad:1"],
+    initOptions: [],
     files: files.map((file) => ({
       key: `/save/${file}`,
       timestamp: new Date().toISOString(),

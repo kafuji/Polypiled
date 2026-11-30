@@ -33,9 +33,8 @@ export function normalizeStoredSaveInitOptions(
 export function resolveSaveResumeInitOptionTokens(
   rawInitOptions: unknown,
 ): string[] {
-  // Do not synthesize number_pad:1 for old saves. NetHack restores num_pad
-  // from the save itself, and forcing the current default here overwrites an
-  // intentionally saved vi-key mode before the restored runtime state arrives.
+  // Tokens the startup options no longer offer (number_pad, which the core
+  // now fixes) are dropped here, so old metadata resumes like any other.
   return sanitizeStartupInitOptionTokens(rawInitOptions);
 }
 

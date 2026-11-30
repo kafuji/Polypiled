@@ -13,26 +13,22 @@ describe("save presentation metadata", () => {
   it("keeps legacy raw tokens until the save runtime is known", () => {
     const legacyTokens = normalizeStoredSaveInitOptions([
       "DECgraphics",
-      "number_pad:0",
+      "autopickup",
     ]);
 
-    expect(legacyTokens).toEqual(["DECgraphics", "number_pad:0"]);
+    expect(legacyTokens).toEqual(["DECgraphics", "autopickup"]);
     expect(normalizeStoredSaveInitOptions(legacyTokens, "5.0")).toEqual([
-      "number_pad:0",
+      "autopickup",
     ]);
   });
 
-  it("preserves both number pad modes when resuming", () => {
+  it("drops the number pad mode old saves recorded; the core fixes it", () => {
     expect(
-      resolveSaveResumeInitOptionTokens(["number_pad:0"]),
-    ).toEqual(["number_pad:0"]);
+      resolveSaveResumeInitOptionTokens(["number_pad:0", "autopickup"]),
+    ).toEqual(["autopickup"]);
     expect(
       resolveSaveResumeInitOptionTokens(["number_pad:1"]),
-    ).toEqual(["number_pad:1"]);
-  });
-
-  it("does not force number pad on when legacy metadata has no mode", () => {
-    expect(resolveSaveResumeInitOptionTokens([])).toEqual([]);
+    ).toEqual([]);
   });
 
   it("uses runtime-scoped keys without losing legacy metadata fallback", () => {

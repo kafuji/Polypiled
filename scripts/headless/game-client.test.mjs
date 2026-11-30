@@ -60,7 +60,7 @@ test('turns, messages and status changes come back with each action', async t =>
 
 test('a key read inside a command is not a command prompt', async t => {
   const { game } = await start(t, { seed: 5, ...valkyrie });
-  const counting = await game.act({ keys: ['2'] });
+  const counting = await game.act({ keys: ['n', '2'] });
   assert.equal(counting.prompt.kind, 'key', 'a count is being typed');
   const searched = await game.act({ keys: ['0', 's'] });
   assert.equal(searched.prompt.kind, 'command');

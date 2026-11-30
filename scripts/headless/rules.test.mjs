@@ -27,7 +27,7 @@ async function useItem(game, keys, pattern) {
 }
 
 async function wait(game, turns) {
-  for (let left = turns; left > 0; left -= 20) await game.act({ keys: [...String(Math.min(20, left)), 's'] });
+  for (let left = turns; left > 0; left -= 20) await game.act({ keys: ['n', ...String(Math.min(20, left)), 's'] });
 }
 
 /** Wait until the game turn reaches `turn`; a monster coming into view cuts each wait short. */
@@ -35,7 +35,7 @@ async function waitUntil(game, turn) {
   for (let i = 0; i < 1000; i++) {
     const now = (await game.observe({ map: false })).turn;
     if (now >= turn) return now;
-    const result = await game.act({ keys: [...String(Math.min(20, turn - now)), 's'] });
+    const result = await game.act({ keys: ['n', ...String(Math.min(20, turn - now)), 's'] });
     if (result.prompt.kind !== 'command') await game.act({ dismiss: true });
     // Next to a monster it has found, the hero searches only with the m prefix.
     else if (texts(result).some(text => /Use 'm' prefix/.test(text))) await game.act({ keys: ['m', 's'] });
@@ -83,7 +83,7 @@ describe('rule changes', { concurrency: true }, () => {
     const { game } = await debugGame(t);
     let hungry = null;
     for (let i = 0; i < 60 && !hungry; i++) {
-      const result = await game.act({ keys: ['2', '0', 's'] });
+      const result = await game.act({ keys: ['n', '2', '0', 's'] });
       if (result.statusChanges.hunger?.to === 'Hungry') hungry = result;
     }
     assert.ok(hungry, 'the hero gets hungry');

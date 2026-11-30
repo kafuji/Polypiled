@@ -208,15 +208,6 @@ export const fr = {
         description:
           "Demander si le tutoriel doit être lancé au début d'une nouvelle partie. Désactivez cette option pour appliquer `!tutorial` et commencer immédiatement.",
       },
-      number_pad: {
-        label: "Touches de deplacement",
-        description:
-          "Choisissez si NetHack utilise le pave numerique (`number_pad:1`) ou les touches vi traditionnelles (`number_pad:0`) pour le deplacement.",
-        options: {
-          numeric: "Pave numerique",
-          vi: "Touches vi",
-        },
-      },
       autopickup: {
         label: "Ramassage automatique",
         description:
@@ -917,8 +908,6 @@ export const fr = {
         "Cliquez sur une direction, ou utilisez le stick gauche/la croix directionnelle pour previsualiser puis relachez pour confirmer. Le cercle central vous cible. Utilisez < ou > pour les escaliers. Appuyez sur ESC pour annuler.",
       numpad:
         "Cliquez sur une direction. Le cercle central vous cible. Vous pouvez aussi utiliser le pave numerique (1-4,6-9), les fleches, <, > ou s. Appuyez sur ESC pour annuler.",
-      viKeys:
-        "Cliquez sur une direction. Le cercle central vous cible. Vous pouvez aussi utiliser hjkl/yubn, les fleches, <, > ou s. Appuyez sur ESC pour annuler.",
       fps: "Regardez pour viser. Clic gauche ou W confirme. S vous cible. A/D ou clic droit annule.",
     },
     inventoryContextActions: {

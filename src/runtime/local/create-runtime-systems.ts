@@ -112,8 +112,6 @@ export function createRuntimeSystems(coordinator: RuntimeCoordinator): RuntimeSy
   const keyboardInput: RuntimeKeyboardInput = new RuntimeKeyboardInput({
     get coordinator() { return coordinator; },
     get mapCallbacks() { return mapCallbacks; },
-    get menuSelection() { return menuSelection; },
-    get questionInput() { return questionInput; },
   });
   const mouseInput: RuntimeMouseInput = new RuntimeMouseInput({
     get coordinator() { return coordinator; },

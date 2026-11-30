@@ -23,7 +23,6 @@ export interface QuestInputState {
   positionInputActive: boolean;
   newGamePrompt: { visible: boolean };
   gameOver: { active: boolean };
-  numberPadModeEnabled: boolean;
 }
 export interface QuestInputUi {
   hasBlockingOverlay: boolean;
@@ -66,9 +65,9 @@ export function parseQuestCommand(value: unknown): QuestNativeCommand | null {
   return null;
 }
 
-export function questDirectionKey(dx: number, dy: number, numberPad: boolean): string {
+export function questDirectionKey(dx: number, dy: number): string {
   const row = dy + 1, column = dx + 1;
-  return (numberPad ? ["789", "456", "123"] : ["yku", "h.l", "bjn"])[row]?.[column] ?? "";
+  return ["789", "456", "123"][row]?.[column] ?? "";
 }
 
 export function routeQuestCommand(command: QuestNativeCommand, state: QuestInputState, ui: QuestInputUi): QuestCommandResult {
@@ -105,13 +104,13 @@ export function routeQuestCommand(command: QuestNativeCommand, state: QuestInput
     return controller.attackQuestDirection?.(command.dx,command.dy,command.hand) ? {accepted:true} : deny("Attack unavailable.");
   }
   if (command.type === "move") {
-    const key = questDirectionKey(command.dx, command.dy, state.numberPadModeEnabled);
+    const key = questDirectionKey(command.dx, command.dy);
     if (state.directionQuestion) controller.chooseDirection(key);
     else if (command.run && !state.positionInputActive) {
       if (!controller.runQuestDirection) return deny("Running is not available in this host.");
       controller.runQuestDirection(key);
     }
-    else controller.sendInput(state.numberPadModeEnabled ? `Numpad${key}` : key);
+    else controller.sendInput(`Numpad${key}`);
     return { accepted: true };
   }
   if (state.directionQuestion) return deny("Choose a direction on the controls.");

@@ -101,7 +101,7 @@ describe("AgentSession", () => {
     session.handle({ type: "status_update", fieldName: "BL_TIME", value: "5" });
     session.handle(wait(1, "waiting"));
     const result = await session.act({ move: "e", count: 12 });
-    expect(sent).toEqual([{ inputs: ["1", "2", "Numpad6"], identity: expect.objectContaining({ requestId: 1, commandId: 1 }) }]);
+    expect(sent).toEqual([{ inputs: ["n", "1", "2", "Numpad6"], identity: expect.objectContaining({ requestId: 1, commandId: 1 }) }]);
     expect(result).toMatchObject({ settled: true, turnsElapsed: 1, prompt: { kind: "command" }, statusChanges: { time: { from: "5", to: "6" } } });
     expect(result.messages.map(message => message.text)).toEqual(["You find a hidden door."]);
   });
@@ -138,8 +138,8 @@ describe("AgentSession", () => {
     session.handle(wait(7, "waiting"));
     expect(session.prompt()).toEqual({ kind: "position", text: "Where do you want to travel to?", cursor: { x: 12, y: 4 } });
     const result = await session.act({ position: { x: 30, y: 2 } });
-    // 18 right and 2 up: two diagonal steps, then 8 + 8 right.
-    expect(sent[0].inputs).toEqual(["u", "u", "L", "L", "."]);
+    // 18 right and 2 up: two diagonal steps, then 16 right, one square a key.
+    expect(sent[0].inputs).toEqual(["9", "9", ...Array(16).fill("6"), "."]);
     expect(result.prompt).toEqual({ kind: "command" });
   });
 

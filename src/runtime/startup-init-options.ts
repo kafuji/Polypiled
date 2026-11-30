@@ -115,20 +115,6 @@ export const startupInitOptionDefinitions: ReadonlyArray<StartupInitOptionDefini
       defaultValue: false,
     },
     {
-      key: "number_pad",
-      label: startupStrings.options.number_pad.label,
-      description: startupStrings.options.number_pad.description,
-      control: "select",
-      defaultValue: "1",
-      options: [
-        {
-          value: "1",
-          label: startupStrings.options.number_pad.options.numeric,
-        },
-        { value: "0", label: startupStrings.options.number_pad.options.vi },
-      ],
-    },
-    {
       key: "autopickup",
       label: startupStrings.options.autopickup.label,
       description: startupStrings.options.autopickup.description,

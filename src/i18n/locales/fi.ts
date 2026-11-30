@@ -208,15 +208,6 @@ export const fiOverrides: LocaleOverrides<TranslationDictionary> = {
         description:
           "Kysy uuden pelin alussa, halutaanko opastukseen. Poista käytöstä, jotta `!tutorial` aloittaa normaalin pelin heti.",
       },
-      number_pad: {
-        label: "Liikenappaimet",
-        description:
-          "Valitse, käyttääkö NetHack liikkumiseen numeronäppäimistöä (`number_pad:1`) vai perinteisiä vi-näppäimiä (`number_pad:0`).",
-        options: {
-          numeric: "Numeronäppäimistö",
-          vi: "vi-näppäimet",
-        },
-      },
       autopickup: {
         label: "Automaattinen poiminta",
         description:
@@ -731,8 +722,6 @@ export const fiOverrides: LocaleOverrides<TranslationDictionary> = {
         "Napsauta suuntaa tai käytä vasenta sauvaa/ohjausristiä esikatseluun ja vapauta vahvistaaksesi. Keskimmäinen ympyrä kohdistaa itseen. Käytä < tai > portaisiin. Paina ESC peruuttaaksesi.",
       numpad:
         "Napsauta suuntaa. Keskimmäinen ympyrä kohdistaa itseen. Voit myös käyttää numeronäppäimistöä (1-4,6-9), nuolinäppäimiä, <, > tai s. Paina ESC peruuttaaksesi.",
-      viKeys:
-        "Napsauta suuntaa. Keskimmäinen ympyrä kohdistaa itseen. Voit myös käyttää hjkl/yubn-näppäimiä, nuolinäppäimiä, <, > tai s. Paina ESC peruuttaaksesi.",
       fps:
         "Katso tähdätäksesi. Vasen napsautus tai W vahvistaa. S kohdistaa itseen. A/D tai oikea napsautus peruuttaa.",
     },

@@ -617,7 +617,6 @@ export function useAppModel() {
     playerStats,
     question,
     directionQuestion,
-    numberPadModeEnabled,
     infoMenu,
     inventory,
     textInputRequest,
@@ -2296,7 +2295,6 @@ export function useAppModel() {
       controller,
       renderMobileDialogCloseButton,
       isFpsPlayMode,
-      numberPadModeEnabled,
       clientOptions,
     },
     characterInfoDialog: {

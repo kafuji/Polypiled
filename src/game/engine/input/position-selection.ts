@@ -52,7 +52,6 @@ export interface PositionSelectionDependencies {
   >;
   readonly inputCommands: Pick<
     InputCommands,
-    "numberPadModeEnabled"
     | "sendInput"
     | "sendInputSequence"
     | "sendMouseInput"
@@ -560,7 +559,7 @@ export class PositionSelection {
       return "s";
     }
     if (event.code === "Numpad5") {
-      return this.dependencies.inputCommands.numberPadModeEnabled ? "5" : ".";
+      return "5";
     }
     return null;
   }
@@ -606,15 +605,8 @@ export class PositionSelection {
       return this.dependencies.movementInput.mapNumpadDigitToDirectionKey(event.key);
     }
 
-    if (this.dependencies.inputCommands.numberPadModeEnabled && /^[1-9]$/.test(event.key)) {
+    if (/^[1-9]$/.test(event.key)) {
       return event.key;
-    }
-
-    if (!this.dependencies.inputCommands.numberPadModeEnabled) {
-      const lowerKey = event.key.toLowerCase();
-      if ("hjklyubn".includes(lowerKey)) {
-        return lowerKey;
-      }
     }
 
     return null;

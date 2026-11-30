@@ -205,15 +205,6 @@ export const ptBrOverrides = {
         description:
           "Perguntar se o tutorial deve ser iniciado ao começar um novo jogo. Desative para aplicar `!tutorial` e começar a jogar imediatamente.",
       },
-      number_pad: {
-        label: "Teclas de movimento",
-        description:
-          "Escolha se o movimento do NetHack usa o teclado numérico (`number_pad:1`) ou as teclas vi tradicionais (`number_pad:0`).",
-        options: {
-          numeric: "Teclado numérico",
-          vi: "Teclas vi",
-        },
-      },
       autopickup: {
         label: "Coleta automática",
         description:
@@ -908,8 +899,6 @@ export const ptBrOverrides = {
         "Clique em uma direção ou use o analógico esquerdo/DPAD para pré-visualizar e solte para confirmar. O círculo central mira em você. Use < ou > para escadas. Pressione ESC para cancelar.",
       numpad:
         "Clique em uma direção. O círculo central mira em você. Você também pode usar o teclado numérico (1-4,6-9), setas, <, > ou s. Pressione ESC para cancelar.",
-      viKeys:
-        "Clique em uma direção. O círculo central mira em você. Você também pode usar hjkl/yubn, setas, <, > ou s. Pressione ESC para cancelar.",
       fps: "Olhe para mirar. Clique esquerdo ou W confirma. S mira em você. A/D ou clique direito cancela.",
     },
     inventoryContextActions: {

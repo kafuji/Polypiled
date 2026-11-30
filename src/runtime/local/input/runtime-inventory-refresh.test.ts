@@ -96,15 +96,13 @@ describe("background inventory refresh command boundaries", () => {
 
 describe("refresh deferral through command prefixes", () => {
   it.each([
-    [false, ["3", "2"], "d"],
-    [false, ["3", "2", "\b"], "d"],
-    [true, ["n", "3", "2"], "d"],
-    [false, ["g"], "h"],
-    [false, ["m", "G"], "h"],
-    [true, ["Numpad5"], "Numpad6"],
-    [true, ["-"], "Numpad6"],
-  ] as const)("preserves numpad=%s prefix %s before %s", async (numberPad, prefixes, commandKey) => {
-    systems.keyboardInput.numberPadModeEnabled = numberPad;
+    [["n", "3", "2"], "d"],
+    [["n", "3", "2", "\b"], "d"],
+    [["g"], "Numpad4"],
+    [["m", "G"], "Numpad4"],
+    [["Numpad5"], "Numpad6"],
+    [["-"], "Numpad6"],
+  ] as const)("preserves prefix %s before %s", async (prefixes, commandKey) => {
     for (const prefix of prefixes) {
       const input = nextCommand();
       runtime.sendInput(prefix);
@@ -125,7 +123,6 @@ describe("refresh deferral through command prefixes", () => {
   });
 
   it("does not mistake ordinary numpad movement for a count", async () => {
-    systems.keyboardInput.numberPadModeEnabled = true;
     const movement = nextCommand();
     runtime.sendInput("Numpad3");
     expect(await movement).toBe(51);
@@ -134,7 +131,10 @@ describe("refresh deferral through command prefixes", () => {
   });
 
   it("allows a refresh after count cancellation", async () => {
-    systems.keyboardInput.numberPadModeEnabled = false;
+    const prefix = nextCommand();
+    runtime.sendInput("n");
+    expect(await prefix).toBe(110);
+    runtime.sendInput(silentInventoryRefreshCommand);
     const count = nextCommand();
     runtime.sendInput("3");
     expect(await count).toBe(51);

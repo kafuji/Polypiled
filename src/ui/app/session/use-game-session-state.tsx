@@ -40,10 +40,6 @@ export function useGameSessionState() {
 
   const directionQuestion = useGameStore((state) => state.directionQuestion);
 
-  const numberPadModeEnabled = useGameStore(
-    (state) => state.numberPadModeEnabled,
-  );
-
   const infoMenu = useGameStore((state) => state.infoMenu);
 
   const inventory = useGameStore((state) => state.inventory);
@@ -91,7 +87,6 @@ export function useGameSessionState() {
     playerStats,
     question,
     directionQuestion,
-    numberPadModeEnabled,
     infoMenu,
     inventory,
     textInputRequest,

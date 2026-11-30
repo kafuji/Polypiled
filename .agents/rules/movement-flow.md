@@ -101,10 +101,12 @@ keep their existing semantics.
 
 Runtime boot config includes:
 
-- `number_pad:1`: can be changed by the user mid-game.
 - `pickup_types:$`
 
-`number_pad:1` is still required because both engine and runtime translate directional input using numpad semantics.
+The core always uses the number pad layout (Polypiled fixes it in
+`initoptions_finish()`; the `number_pad` option is accepted and ignored, and
+is not offered in the `O` menu). Engine and runtime therefore encode every
+direction as a number pad digit; there is no mode to follow or keep in step.
 
 ## Engine State Owners
 
@@ -358,8 +360,8 @@ Camera behavior is implemented in `src/game/engine/camera/camera.ts`:
 
 ## Manual Validation Checklist
 
-1. Cardinal movement with `hjkl`, arrows, and numpad.
-2. Diagonal movement with `yubn`, numpad, `Home`, `PageUp`, `End`, and `PageDown`.
+1. Cardinal movement with arrows and numpad.
+2. Diagonal movement with numpad, `Home`, `PageUp`, `End`, and `PageDown`.
 3. Hold-to-repeat movement without an extra step on release.
 4. Wait behavior with `.` and Space.
 5. Direction prompts and closure behavior.

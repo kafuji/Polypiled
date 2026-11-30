@@ -43,9 +43,9 @@ export interface HeadlessSnapshot {
 /** Several steps run as one: their messages and turns together, the last prompt. */
 export interface HeadlessStepsResult extends AgentActResult { steps: number }
 
-// Fixed choices that keep a headless game free of interactive surprises and
-// keep key handling simple (counts are plain digits when number_pad is off).
-const HEADLESS_OPTIONS = ["!tutorial", "number_pad:0", "!autopickup", "!legacy"];
+// Fixed choices that keep a headless game free of interactive surprises. The
+// core always uses the number pad layout: digits move, 'n' prefixes a count.
+const HEADLESS_OPTIONS = ["!tutorial", "!autopickup", "!legacy"];
 
 function fnv1a(text: string): string {
   let hash = 0x811c9dc5;
@@ -92,7 +92,7 @@ export class HeadlessGame {
     }
     const initOptions = [
       ...HEADLESS_OPTIONS,
-      ...extra.filter(token => !/^!?number_pad\b/i.test(token)),
+      ...extra,
       ...(setup.playmode ? [`playmode:${setup.playmode}`] : []),
     ];
     const session = new AgentSession();

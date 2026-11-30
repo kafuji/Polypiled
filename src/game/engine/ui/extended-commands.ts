@@ -449,37 +449,6 @@ export class ExtendedCommands {
     return extmenuEnabled;
   }
 
-  extractNumberPadModeEnabledFromOptionTokens(
-    rawTokens: unknown,
-  ): boolean | null {
-    const tokens = sanitizeStartupInitOptionTokens(rawTokens);
-    let numberPadEnabled: boolean | null = null;
-    for (const token of tokens) {
-      const normalizedToken = String(token || "")
-        .trim()
-        .toLowerCase();
-      if (!normalizedToken.startsWith("number_pad:")) {
-        continue;
-      }
-      const value = normalizedToken.slice("number_pad:".length).trim();
-      if (value === "0" || value === "-1") {
-        numberPadEnabled = false;
-      } else if (value) {
-        numberPadEnabled = true;
-      }
-    }
-    return numberPadEnabled;
-  }
-
-  resolveStartupNumberPadModeEnabled(rawTokens: unknown): boolean {
-    const numberPadEnabled =
-      this.extractNumberPadModeEnabledFromOptionTokens(rawTokens);
-    if (typeof numberPadEnabled === "boolean") {
-      return numberPadEnabled;
-    }
-    return true;
-  }
-
   startMetaCommandMode(): void {
     if (!this.canStartMetaCommandMode()) {
       return;

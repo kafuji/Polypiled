@@ -196,14 +196,6 @@ export const esOverrides = {
                 label: "Ofrecer tutorial",
                 description: "Preguntar si se desea iniciar el tutorial al comenzar una partida nueva. Desactívalo para usar `!tutorial` y empezar a jugar inmediatamente.",
             },
-            number_pad: {
-                label: "Teclas de movimiento",
-                description: "Elige si el movimiento de NetHack usa el teclado num\u00E9rico (`number_pad:1`) o las teclas vi tradicionales (`number_pad:0`).",
-                options: {
-                    numeric: "Teclado num\u00E9rico",
-                    vi: "Teclas vi",
-                },
-            },
             autopickup: {
                 label: "recogida autom\u00E1tica",
                 description: "Recoge autom\u00E1ticamente las clases de art\u00EDculos seleccionadas en los tipos de recogida.",
@@ -859,7 +851,6 @@ export const esOverrides = {
         directionHelp: {
             controller: "Haz clic en una direcci\u00F3n o usa el joystick izquierdo/DPAD para obtener una vista previa y su\u00E9ltalo para confirmar. El c\u00EDrculo central apunta a uno mismo. Utilice < o > para escaleras. Presione ESC para cancelar.",
             numpad: "Haga clic en una direcci\u00F3n. El c\u00EDrculo central apunta a uno mismo. Tambi\u00E9n puede utilizar el teclado num\u00E9rico (1-4,6-9), las teclas de flecha, <, > o s. Presione ESC para cancelar.",
-            viKeys: "Haga clic en una direcci\u00F3n. El c\u00EDrculo central apunta a uno mismo. Tambi\u00E9n puedes usar hjkl/yubn, teclas de flecha, <, > o s. Presione ESC para cancelar.",
             fps: "Mira para apuntar. Haga clic izquierdo o W confirma. S se dirige a s\u00ED mismo. Cancelaciones A/D o clic derecho.",
         },
         inventoryContextActions: {

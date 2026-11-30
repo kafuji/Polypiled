@@ -26,7 +26,7 @@ const roles = ["arc", "bar", "cav", "hea", "kni", "mon", "pri", "rog", "ran", "s
 
 // Commands a player reaches for. Debug commands drive the game into states
 // ordinary random play rarely reaches.
-const movement = [..."hjklyubn"];
+const movement = [..."12346789"]; // the core's number pad layout
 const ctrl = (letter) => String.fromCharCode(letter.charCodeAt(0) & 0x1f);
 const meta = (letter) => String.fromCharCode(letter.charCodeAt(0) | 0x80);
 const commands = [
