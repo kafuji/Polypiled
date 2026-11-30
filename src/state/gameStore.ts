@@ -67,7 +67,6 @@ type GameStore = {
   playerStats: PlayerStatsSnapshot;
   question: QuestionDialogState | null;
   directionQuestion: string | null;
-  numberPadModeEnabled: boolean;
   infoMenu: InfoMenuState | null;
   inventory: InventoryDialogState;
   textInput: TextInputRequestState | null;
@@ -99,7 +98,6 @@ type GameStore = {
   setPlayerStats: (stats: PlayerStatsSnapshot) => void;
   setQuestion: (question: QuestionDialogState | null) => void;
   setDirectionQuestion: (text: string | null) => void;
-  setNumberPadModeEnabled: (enabled: boolean) => void;
   setInfoMenu: (menu: InfoMenuState | null) => void;
   setInventory: (inventory: InventoryDialogState) => void;
   setTextInput: (input: TextInputRequestState | null) => void;
@@ -136,7 +134,6 @@ export const useGameStore = create<GameStore>((set, get) => ({
   playerStats: { ...defaultPlayerStats },
   question: null,
   directionQuestion: null,
-  numberPadModeEnabled: true,
   infoMenu: null,
   inventory: {
     visible: false,
@@ -242,10 +239,6 @@ export const useGameStore = create<GameStore>((set, get) => ({
   setDirectionQuestion: (text) => {
     if (get().directionQuestion === text) return;
     set({ directionQuestion: text });
-  },
-  setNumberPadModeEnabled: (enabled) => {
-    if (get().numberPadModeEnabled === Boolean(enabled)) return;
-    set({ numberPadModeEnabled: Boolean(enabled) });
   },
   setInfoMenu: (menu) => {
     set({ infoMenu: menu });

@@ -2581,51 +2581,16 @@ optfn_name(
 
 staticfn int
 optfn_number_pad(
-    int optidx, int req, boolean negated,
-    char *opts, char *op)
+    int optidx UNUSED, int req, boolean negated UNUSED,
+    char *opts, char *op UNUSED)
 {
-    boolean compat;
-
     if (req == do_init) {
         return optn_ok;
     }
     if (req == do_set) {
-        compat = (strlen(opts) <= 10);
-        op = string_for_opt(opts, (compat || !go.opt_initial));
-        if (op == empty_optstr) {
-            if (compat || negated || go.opt_initial) {
-                /* for backwards compatibility, "number_pad" without a
-                   value is a synonym for number_pad:1 */
-                iflags.num_pad = !negated;
-                iflags.num_pad_mode = 0;
-            }
-        } else if (negated) {
-            bad_negation(allopt[optidx].name, TRUE);
-            return optn_err;
-        } else {
-            int mode = atoi(op);
-
-            if (mode < -1 || mode > 4 || (mode == 0 && *op != '0')) {
-                config_error_add("Illegal %s parameter '%s'",
-                                 allopt[optidx].name, op);
-                return optn_err;
-            } else if (mode <= 0) {
-                iflags.num_pad = FALSE;
-                /* German keyboard; y and z keys swapped */
-                iflags.num_pad_mode = (mode < 0); /* 0 or 1 */
-            } else {                              /* mode > 0 */
-                iflags.num_pad = TRUE;
-                iflags.num_pad_mode = 0;
-                /* PC Hack / MSDOS compatibility */
-                if (mode == 2 || mode == 4)
-                    iflags.num_pad_mode |= 1;
-                /* phone keypad layout */
-                if (mode == 3 || mode == 4)
-                    iflags.num_pad_mode |= 2;
-            }
-        }
-        reset_commands(FALSE);
-        number_pad(iflags.num_pad ? 1 : 0);
+        /* Polypiled: the game always uses the number pad layout (see
+           initoptions_finish()); the option is still accepted, so old
+           configurations load, but its value is ignored */
         return optn_ok;
     }
     if (req == get_val || req == get_cnf_val) {
@@ -7389,6 +7354,11 @@ initoptions_finish(void)
         iflags.hilite_delta = 0;
     }
 #endif
+    /* Polypiled: one key layout for every front end, the number pad (digits
+       move, 'n' prefixes a count); the number_pad option no longer changes it */
+    iflags.num_pad = TRUE;
+    iflags.num_pad_mode = 0;
+    reset_commands(FALSE);
     update_rest_on_space();
 
     /* these can't rely on compile-time initialization for their defaults

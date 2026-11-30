@@ -32,8 +32,7 @@ export interface MovementInputDependencies {
   >;
   readonly inputCommands: Pick<
     InputCommands,
-    "numberPadModeEnabled"
-    | "sendInput"
+    "sendInput"
   >;
   readonly playerMovement: Pick<
     PlayerMovement,
@@ -63,78 +62,43 @@ export class MovementInput {
 
   readonly fpsFireSuppressionDurationMs: number = 1500;
 
+  /** Map step for a direction input: digits (the core's number pad layout),
+   * Numpad key names, arrows and the navigation keys. */
   getDirectionVectorFromInput(
     input: string,
   ): { dx: number; dy: number } | null {
-    if (this.dependencies.inputCommands.numberPadModeEnabled && /^[hjklyubn]$/i.test(input)) {
-      return null;
-    }
-
     switch (input) {
-      case "k":
-      case "K":
+      case "8":
       case "ArrowUp":
       case "Numpad8":
         return { dx: 0, dy: -1 };
-      case "j":
-      case "J":
+      case "2":
       case "ArrowDown":
       case "Numpad2":
         return { dx: 0, dy: 1 };
-      case "h":
-      case "H":
+      case "4":
       case "ArrowLeft":
       case "Numpad4":
         return { dx: -1, dy: 0 };
-      case "l":
-      case "L":
+      case "6":
       case "ArrowRight":
       case "Numpad6":
         return { dx: 1, dy: 0 };
-      case "y":
-      case "Y":
+      case "7":
       case "Home":
       case "Numpad7":
         return { dx: -1, dy: -1 };
-      case "u":
-      case "U":
+      case "9":
       case "PageUp":
       case "Numpad9":
         return { dx: 1, dy: -1 };
-      case "b":
-      case "B":
+      case "1":
       case "End":
       case "Numpad1":
         return { dx: -1, dy: 1 };
-      case "n":
-      case "N":
+      case "3":
       case "PageDown":
       case "Numpad3":
-        return { dx: 1, dy: 1 };
-      default:
-        break;
-    }
-
-    if (!this.dependencies.inputCommands.numberPadModeEnabled) {
-      return null;
-    }
-
-    switch (input) {
-      case "8":
-        return { dx: 0, dy: -1 };
-      case "2":
-        return { dx: 0, dy: 1 };
-      case "4":
-        return { dx: -1, dy: 0 };
-      case "6":
-        return { dx: 1, dy: 0 };
-      case "7":
-        return { dx: -1, dy: -1 };
-      case "9":
-        return { dx: 1, dy: -1 };
-      case "1":
-        return { dx: -1, dy: 1 };
-      case "3":
         return { dx: 1, dy: 1 };
       default:
         return null;
@@ -143,36 +107,7 @@ export class MovementInput {
 
   isMovementInput(input: string): boolean {
     if (input.length === 1) {
-      switch (input) {
-        case "h":
-        case "j":
-        case "k":
-        case "l":
-        case "y":
-        case "u":
-        case "b":
-        case "n":
-        case "H":
-        case "J":
-        case "K":
-        case "L":
-        case "Y":
-        case "U":
-        case "B":
-        case "N":
-          return !this.dependencies.inputCommands.numberPadModeEnabled;
-        case "1":
-        case "2":
-        case "3":
-        case "4":
-        case "6":
-        case "7":
-        case "8":
-        case "9":
-          return this.dependencies.inputCommands.numberPadModeEnabled;
-        default:
-          return false;
-      }
+      return /^[1-46-9]$/.test(input);
     }
 
     switch (input) {
@@ -205,72 +140,11 @@ export class MovementInput {
     if (!this.isMovementInput(input)) {
       return null;
     }
-    switch (input) {
-      case "ArrowUp":
-      case "Numpad8":
-        return { dx: 0, dy: -1 };
-      case "ArrowDown":
-      case "Numpad2":
-        return { dx: 0, dy: 1 };
-      case "ArrowLeft":
-      case "Numpad4":
-        return { dx: -1, dy: 0 };
-      case "ArrowRight":
-      case "Numpad6":
-        return { dx: 1, dy: 0 };
-      case "Home":
-      case "Numpad7":
-        return { dx: -1, dy: -1 };
-      case "PageUp":
-      case "Numpad9":
-        return { dx: 1, dy: -1 };
-      case "End":
-      case "Numpad1":
-        return { dx: -1, dy: 1 };
-      case "PageDown":
-      case "Numpad3":
-        return { dx: 1, dy: 1 };
-      default:
-        break;
-    }
-
-    const normalized = input.toLowerCase();
-    switch (normalized) {
-      case "k":
-      case "8":
-        return { dx: 0, dy: -1 };
-      case "j":
-      case "2":
-        return { dx: 0, dy: 1 };
-      case "h":
-      case "4":
-        return { dx: -1, dy: 0 };
-      case "l":
-      case "6":
-        return { dx: 1, dy: 0 };
-      case "y":
-      case "7":
-        return { dx: -1, dy: -1 };
-      case "u":
-      case "9":
-        return { dx: 1, dy: -1 };
-      case "b":
-      case "1":
-        return { dx: -1, dy: 1 };
-      case "n":
-      case "3":
-        return { dx: 1, dy: 1 };
-      default:
-        return null;
-    }
-  }
-
-  isRunMovementInput(input: string): boolean {
-    return !this.dependencies.inputCommands.numberPadModeEnabled && /^[HJKLYUBN]$/.test(input);
+    return this.getDirectionVectorFromInput(input);
   }
 
   isNumpadRunPrefixInput(input: string): boolean {
-    return this.dependencies.inputCommands.numberPadModeEnabled && input === "Numpad5";
+    return input === "Numpad5";
   }
 
   isRunPrefixInput(input: string): boolean {
@@ -368,25 +242,11 @@ export class MovementInput {
     let sourceIsNumpadDigit = false;
     if (event.code.startsWith("Numpad") && /^[1-9]$/.test(event.key)) {
       sourceIsNumpadDigit = true;
-      if (this.dependencies.inputCommands.numberPadModeEnabled) {
-        logicalInput = event.key;
-      } else {
-        logicalInput = this.mapNumpadDigitToDirectionKey(event.key);
-      }
+      logicalInput = event.key;
     } else {
-      const mappedNavigationInput = this.mapDirectionalKeyFromNavigationInput(
-        event.key,
-      );
-      if (mappedNavigationInput) {
-        logicalInput = mappedNavigationInput;
-      } else if (this.dependencies.inputCommands.numberPadModeEnabled && /^[1-9]$/.test(event.key)) {
-        logicalInput = event.key;
-      } else if (
-        !this.dependencies.inputCommands.numberPadModeEnabled &&
-        /^[hjklyubnHJKLYUBN]$/.test(event.key)
-      ) {
-        logicalInput = event.key;
-      }
+      logicalInput =
+        this.mapDirectionalKeyFromNavigationInput(event.key) ??
+        (/^[1-9]$/.test(event.key) ? event.key : null);
     }
 
     if (!logicalInput) {
@@ -407,18 +267,10 @@ export class MovementInput {
       return null;
     }
 
-    let output = mappedDirection;
-    if (/^[A-Z]$/.test(logicalInput) && /^[a-z]$/.test(output)) {
-      output = output.toUpperCase();
+    if (sourceIsNumpadDigit && /^[1-9]$/.test(mappedDirection)) {
+      return `Numpad${mappedDirection}`;
     }
-    if (
-      sourceIsNumpadDigit &&
-      this.dependencies.inputCommands.numberPadModeEnabled &&
-      /^[1-9]$/.test(output)
-    ) {
-      return `Numpad${output}`;
-    }
-    return output;
+    return mappedDirection;
   }
 
   resolveDirectionQuestionInputForCurrentCamera(
@@ -446,30 +298,22 @@ export class MovementInput {
       return normalized;
     }
 
-    let output = mappedDirection;
-    if (/^[A-Z]$/.test(normalized) && /^[a-z]$/.test(output)) {
-      output = output.toUpperCase();
+    if (/^Numpad[1-9]$/.test(normalized) && /^[1-9]$/.test(mappedDirection)) {
+      return `Numpad${mappedDirection}`;
     }
-    if (
-      /^Numpad[1-9]$/.test(normalized) &&
-      this.dependencies.inputCommands.numberPadModeEnabled &&
-      /^[1-9]$/.test(output)
-    ) {
-      output = `Numpad${output}`;
-    }
-    return output;
+    return mappedDirection;
   }
 
   mapArrowKeyToDirectionKey(key: string): string | null {
     switch (key) {
       case "ArrowUp":
-        return this.dependencies.inputCommands.numberPadModeEnabled ? "8" : "k";
+        return "8";
       case "ArrowDown":
-        return this.dependencies.inputCommands.numberPadModeEnabled ? "2" : "j";
+        return "2";
       case "ArrowLeft":
-        return this.dependencies.inputCommands.numberPadModeEnabled ? "4" : "h";
+        return "4";
       case "ArrowRight":
-        return this.dependencies.inputCommands.numberPadModeEnabled ? "6" : "l";
+        return "6";
       default:
         return null;
     }
@@ -478,47 +322,20 @@ export class MovementInput {
   mapNavigationKeyToDirectionKey(key: string): string | null {
     switch (key) {
       case "Home":
-        return this.dependencies.inputCommands.numberPadModeEnabled ? "7" : "y";
+        return "7";
       case "PageUp":
-        return this.dependencies.inputCommands.numberPadModeEnabled ? "9" : "u";
+        return "9";
       case "End":
-        return this.dependencies.inputCommands.numberPadModeEnabled ? "1" : "b";
+        return "1";
       case "PageDown":
-        return this.dependencies.inputCommands.numberPadModeEnabled ? "3" : "n";
+        return "3";
       default:
         return null;
     }
   }
 
   mapNumpadDigitToDirectionKey(digit: string): string | null {
-    if (!/^[1-9]$/.test(digit)) {
-      return null;
-    }
-    if (this.dependencies.inputCommands.numberPadModeEnabled) {
-      return digit;
-    }
-    switch (digit) {
-      case "1":
-        return "b";
-      case "2":
-        return "j";
-      case "3":
-        return "n";
-      case "4":
-        return "h";
-      case "5":
-        return ".";
-      case "6":
-        return "l";
-      case "7":
-        return "y";
-      case "8":
-        return "k";
-      case "9":
-        return "u";
-      default:
-        return null;
-    }
+    return /^[1-9]$/.test(digit) ? digit : null;
   }
 
   mapDirectionalKeyFromNavigationInput(key: string): string | null {
@@ -555,26 +372,14 @@ export class MovementInput {
     if (dx === 0 && dy === 0) {
       return null;
     }
-    if (this.dependencies.inputCommands.numberPadModeEnabled) {
-      if (dx === 0 && dy < 0) return "8";
-      if (dx === 0 && dy > 0) return "2";
-      if (dx < 0 && dy === 0) return "4";
-      if (dx > 0 && dy === 0) return "6";
-      if (dx < 0 && dy < 0) return "7";
-      if (dx > 0 && dy < 0) return "9";
-      if (dx < 0 && dy > 0) return "1";
-      if (dx > 0 && dy > 0) return "3";
-      return null;
-    }
-
-    if (dx === 0 && dy < 0) return "k";
-    if (dx === 0 && dy > 0) return "j";
-    if (dx < 0 && dy === 0) return "h";
-    if (dx > 0 && dy === 0) return "l";
-    if (dx < 0 && dy < 0) return "y";
-    if (dx > 0 && dy < 0) return "u";
-    if (dx < 0 && dy > 0) return "b";
-    if (dx > 0 && dy > 0) return "n";
+    if (dx === 0 && dy < 0) return "8";
+    if (dx === 0 && dy > 0) return "2";
+    if (dx < 0 && dy === 0) return "4";
+    if (dx > 0 && dy === 0) return "6";
+    if (dx < 0 && dy < 0) return "7";
+    if (dx > 0 && dy < 0) return "9";
+    if (dx < 0 && dy > 0) return "1";
+    if (dx > 0 && dy > 0) return "3";
     return null;
   }
 
@@ -609,9 +414,6 @@ export class MovementInput {
     ) {
       return null;
     }
-    if (this.dependencies.inputCommands.numberPadModeEnabled && /^[hjklyubn]$/.test(lower)) {
-      return null;
-    }
     const aim = this.dependencies.camera.getFpsAimDirectionFromCamera();
     if (!aim) {
       return null;
@@ -643,30 +445,22 @@ export class MovementInput {
     switch (lower) {
       case "w":
       case "arrowup":
-      case "k":
         return this.resolveFpsRelativeMovementInput(aim, 0, 1);
       case "s":
       case "arrowdown":
-      case "j":
         return this.resolveFpsRelativeMovementInput(aim, 0, -1);
       case "a":
       case "arrowleft":
-      case "h":
         return this.resolveFpsRelativeMovementInput(aim, -1, 0);
       case "d":
       case "arrowright":
-      case "l":
         return this.resolveFpsRelativeMovementInput(aim, 1, 0);
-      case "y":
       case "home":
         return this.resolveFpsRelativeMovementInput(aim, -1, 1);
-      case "u":
       case "pageup":
         return this.resolveFpsRelativeMovementInput(aim, 1, 1);
-      case "b":
       case "end":
         return this.resolveFpsRelativeMovementInput(aim, -1, -1);
-      case "n":
       case "pagedown":
         return this.resolveFpsRelativeMovementInput(aim, 1, -1);
       default:

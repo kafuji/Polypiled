@@ -93,13 +93,11 @@ export interface KeyboardInputDependencies {
     "cancelActivePrompt"
     | "ctrlInputPrefix"
     | "metaInputPrefix"
-    | "numberPadModeEnabled"
     | "sendForcedDirectionalInput"
     | "sendInput"
     | "sendMouseInput"
     | "submitDirectionAnswer"
     | "submitTextInput"
-    | "updateNumberPadModeFromChoice"
   >;
   readonly minimap: Pick<
     Minimap,
@@ -784,14 +782,7 @@ export class KeyboardInput {
       /^[1-9]$/.test(event.key)
     ) {
       event.preventDefault();
-      if (this.dependencies.inputCommands.numberPadModeEnabled) {
-        this.dependencies.inputCommands.sendInput(`Numpad${event.key}`);
-      } else {
-        const mappedKey = this.dependencies.movementInput.mapNumpadDigitToDirectionKey(event.key);
-        if (mappedKey) {
-          this.dependencies.inputCommands.sendInput(mappedKey);
-        }
-      }
+      this.dependencies.inputCommands.sendInput(`Numpad${event.key}`);
       return;
     }
 
@@ -823,7 +814,7 @@ export class KeyboardInput {
           return;
         }
 
-        // With number_pad:1 option, we can pass numpad keys and arrow keys directly
+        // The core uses the number pad layout: digits, Numpad keys and arrows
         let keyToSend = null;
 
         const mappedNav = this.dependencies.movementInput.mapDirectionalKeyFromNavigationInput(event.key);
@@ -839,15 +830,8 @@ export class KeyboardInput {
           keyToSend = this.dependencies.movementInput.mapNumpadDigitToDirectionKey(event.key);
         }
 
-        if (!keyToSend) {
-          if (this.dependencies.inputCommands.numberPadModeEnabled && /^[1-9]$/.test(event.key)) {
-            keyToSend = event.key;
-          } else if (!this.dependencies.inputCommands.numberPadModeEnabled) {
-            const lowerKey = event.key.toLowerCase();
-            if ("hjklyubn".includes(lowerKey)) {
-              keyToSend = lowerKey;
-            }
-          }
+        if (!keyToSend && /^[1-9]$/.test(event.key)) {
+          keyToSend = event.key;
         }
 
         if (!keyToSend) {
@@ -992,7 +976,6 @@ export class KeyboardInput {
             this.dependencies.questionMenus.togglePickupChoice(resolvedSelectionInput);
           } else if (!isMenuQuestion) {
             // Send the key anyway in case it's a valid NetHack command
-            this.dependencies.inputCommands.updateNumberPadModeFromChoice(event.key);
             this.dependencies.questionMenus.sendInputWithPendingQuestionCount(event.key);
           }
         }

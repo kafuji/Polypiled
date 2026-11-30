@@ -121,7 +121,7 @@ interface OpenWait { id: number; purpose: RuntimeInputPurpose; callback: string 
 const MENU_SELECT_PREFIX = "__MENU_SELECT__:";
 const TEXT_INPUT_PREFIX = "__TEXT_INPUT__:";
 const promptEventTypes = new Set(["question", "direction_question", "info_menu", "text_request", "position_request"]);
-// Numpad names: the runtime turns them into the right key for either number_pad mode.
+// Numpad names: the runtime turns them into the core's number pad digits.
 const directionKeys: Record<AgentDirection, string> = {
   n: "Numpad8", ne: "Numpad9", e: "Numpad6", se: "Numpad3",
   s: "Numpad2", sw: "Numpad1", w: "Numpad4", nw: "Numpad7",
@@ -605,8 +605,8 @@ export class AgentSession {
       if (prompt.kind !== "command") throw new Error(`The game is not waiting for a command (prompt: ${prompt.kind})`);
       if (action.count === undefined) return [key];
       if (!Number.isSafeInteger(action.count) || action.count < 1 || action.count > 999) throw new Error("count must be 1 to 999");
-      // number_pad is off in headless games, so a count is plain digits.
-      return [...String(action.count), key];
+      // The core uses the number pad layout, where 'n' starts a count.
+      return ["n", ...String(action.count), key];
     }
     if ("extended" in action) {
       if (prompt.kind !== "command") throw new Error(`The game is not waiting for a command (prompt: ${prompt.kind})`);
@@ -653,8 +653,8 @@ export class AgentSession {
 
   /**
    * Keys that move a position prompt's cursor to the target and pick it:
-   * hjklyubn move one square, HJKLYUBN eight (number_pad is off in headless
-   * games), from where getpos() last put the cursor.
+   * number pad digits, one square each (the layout has no single key for an
+   * eight-square jump), from where getpos() last put the cursor.
    */
   private cursorKeysTo(target: { x: number; y: number }): string[] {
     if (!target || !Number.isSafeInteger(target.x) || !Number.isSafeInteger(target.y) || target.x < 1 || target.x > 79 || target.y < 0 || target.y > 20) {
@@ -667,13 +667,11 @@ export class AgentSession {
     if (!from) throw new Error("The cursor position is unknown");
     const keys: string[] = [];
     let dx = target.x - from.x, dy = target.y - from.y;
-    const step: Record<string, string> = { "-1,-1": "y", "0,-1": "k", "1,-1": "u", "-1,0": "h", "1,0": "l", "-1,1": "b", "0,1": "j", "1,1": "n" };
+    const step: Record<string, string> = { "-1,-1": "7", "0,-1": "8", "1,-1": "9", "-1,0": "4", "1,0": "6", "-1,1": "1", "0,1": "2", "1,1": "3" };
     while (dx !== 0 || dy !== 0) {
       const sx = Math.sign(dx), sy = Math.sign(dy);
-      const far = (sx === 0 || Math.abs(dx) >= 8) && (sy === 0 || Math.abs(dy) >= 8);
-      const n = far ? 8 : 1;
-      keys.push(far ? step[`${sx},${sy}`].toUpperCase() : step[`${sx},${sy}`]);
-      dx -= sx * n; dy -= sy * n;
+      keys.push(step[`${sx},${sy}`]);
+      dx -= sx; dy -= sy;
     }
     keys.push(".");
     return keys;

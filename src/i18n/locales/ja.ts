@@ -202,15 +202,6 @@ export const jaOverrides: LocaleOverrides<TranslationDictionary> = {
         description:
           "新しいゲームの開始時にチュートリアルへ入るか確認します。オフにすると `!tutorial` が適用され、すぐに通常プレイを開始します。",
       },
-      number_pad: {
-        label: "移動キー",
-        description:
-          "NetHack の移動にテンキー (`number_pad:1`) を使うか、従来の vi キー (`number_pad:0`) を使うかを選びます。",
-        options: {
-          numeric: "テンキー",
-          vi: "vi キー",
-        },
-      },
       autopickup: {
         label: "自動拾得",
         description: "pickup types で選んだアイテム種別を自動で拾います。",
@@ -865,8 +856,6 @@ export const jaOverrides: LocaleOverrides<TranslationDictionary> = {
         "方向をクリックするか、左スティック / 方向パッドでプレビューして離すと確定します。中央の円は自分対象です。階段は < または > を使います。ESC でキャンセル。",
       numpad:
         "方向をクリックしてください。中央の円は自分対象です。テンキー (1-4,6-9)、矢印キー、<、>、s も使えます。ESC でキャンセル。",
-      viKeys:
-        "方向をクリックしてください。中央の円は自分対象です。hjkl / yubn、矢印キー、<、>、s も使えます。ESC でキャンセル。",
       fps: "視線で狙います。左クリックまたは W で決定、S で自分対象、A / D または右クリックでキャンセルします。",
     },
     inventoryContextActions: {

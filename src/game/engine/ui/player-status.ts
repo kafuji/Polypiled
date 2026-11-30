@@ -1,14 +1,11 @@
 // nh3d-plus: localized stat-change labels.
 import { getTranslationStrings } from "../../../i18n/core";
 import type { PlayerStatsSnapshot } from "../../ui-types";
-import { extractRuntimeNumberPadModeEnabled as extractNumberPadModeFromRuntimeSnapshot } from "../../../runtime/number-pad-mode";
 import type { CorePlayerStatField } from "../shared/types";
 import type { AudioHapticsPlatform } from "../audio/audio-haptics-platform";
 import type { CombatAttribution } from "../world/combat-attribution";
 import type { DamageNumbers } from "../effects/damage-numbers";
 import type { EngineState } from "../runtime/engine-state";
-import type { ExtendedCommands } from "./extended-commands";
-import type { InputCommands } from "../input/input-commands";
 import type { LevelTerrainCache } from "../world/level-terrain-cache";
 import type { PlayerMovement } from "../world/player-movement";
 import type { TerminalRendering } from "../rendering/terminal-rendering";
@@ -37,14 +34,6 @@ export interface PlayerStatusDependencies {
     "characterCreationConfig"
     | "clientOptions"
     | "uiAdapter"
-  >;
-  readonly extendedCommands: Pick<
-    ExtendedCommands,
-    "extractNumberPadModeEnabledFromOptionTokens"
-  >;
-  readonly inputCommands: Pick<
-    InputCommands,
-    "setNumberPadModeEnabled"
   >;
   readonly levelTerrainCache: Pick<
     LevelTerrainCache,
@@ -170,13 +159,6 @@ export class PlayerStatus {
     this.applyRuntimeObjectTileIndexByObjectId(
       this.extractRuntimeObjectTileIndexByObjectId(snapshot),
     );
-    const runtimeNumberPadModeEnabled =
-      this.extractRuntimeNumberPadModeEnabled(snapshot);
-    if (typeof runtimeNumberPadModeEnabled === "boolean") {
-      this.dependencies.inputCommands.setNumberPadModeEnabled(runtimeNumberPadModeEnabled, {
-        announce: false,
-      });
-    }
     const terminalOptionStatesChanged = this.dependencies.terminalRendering.refreshTerminalRenderOptionStates();
     if (
       terminalOptionStatesChanged &&
@@ -191,31 +173,6 @@ export class PlayerStatus {
     if (typeof window !== "undefined") {
       (window as any).nethackRuntimeGlobals = this.latestRuntimeGlobalsSnapshot;
     }
-  }
-
-  extractRuntimeNumberPadModeEnabled(
-    snapshot: unknown,
-  ): boolean | null {
-    if (!snapshot || typeof snapshot !== "object") {
-      return null;
-    }
-
-    const restoredRuntimeMode =
-      extractNumberPadModeFromRuntimeSnapshot(snapshot);
-    if (restoredRuntimeMode !== null) {
-      return restoredRuntimeMode;
-    }
-
-    const configuredNethackOptions = (
-      snapshot as { configuredNethackOptions?: unknown }
-    ).configuredNethackOptions;
-    if (typeof configuredNethackOptions === "string") {
-      return this.dependencies.extendedCommands.extractNumberPadModeEnabledFromOptionTokens(
-        configuredNethackOptions.split(","),
-      );
-    }
-
-    return null;
   }
 
   applyRuntimeObjectTileIndexByObjectId(rawValue: unknown): void {

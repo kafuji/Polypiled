@@ -206,15 +206,6 @@ export const deOverrides: LocaleOverrides<TranslationDictionary> = {
         description:
           "Beim Start eines neuen Spiels nach dem Tutorial fragen. Deaktivieren, um mit `!tutorial` sofort regulär zu spielen.",
       },
-      number_pad: {
-        label: "Bewegungstasten",
-        description:
-          "W\u00e4hle, ob NetHack die numerische Tastatur (`number_pad:1`) oder klassische vi-Tasten (`number_pad:0`) f\u00fcr Bewegung verwendet.",
-        options: {
-          numeric: "Numerischer Block",
-          vi: "vi-Tasten",
-        },
-      },
       autopickup: {
         label: "Automatisches Aufheben",
         description:
@@ -735,8 +726,6 @@ export const deOverrides: LocaleOverrides<TranslationDictionary> = {
         "Klicke auf eine Richtung oder nutze linken Stick/Steuerkreuz f\u00fcr die Vorschau und lass los zum Best\u00e4tigen. Der mittlere Kreis w\u00e4hlt dich selbst. Nutze < oder > f\u00fcr Treppen. ESC zum Abbrechen.",
       numpad:
         "Klicke auf eine Richtung. Der mittlere Kreis w\u00e4hlt dich selbst. Du kannst auch den Ziffernblock (1-4,6-9), Pfeiltasten, <, > oder s verwenden. ESC zum Abbrechen.",
-      viKeys:
-        "Klicke auf eine Richtung. Der mittlere Kreis w\u00e4hlt dich selbst. Du kannst auch hjkl/yubn, Pfeiltasten, <, > oder s verwenden. ESC zum Abbrechen.",
       fps: "Zum Zielen schauen. Linksklick oder W best\u00e4tigt. S w\u00e4hlt dich selbst. A/D oder Rechtsklick bricht ab.",
     },
     inventoryContextActions: {

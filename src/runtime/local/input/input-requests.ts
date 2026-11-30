@@ -54,8 +54,6 @@ export interface RuntimeInputRequestsDependencies {
   readonly keyboardInput: Pick<
     RuntimeKeyboardInput,
     "processKey"
-    | "numberPadModeEnabled"
-    | "updateNumberPadModeFromInput"
   >;
   readonly menuSelection: Pick<
     RuntimeMenuSelection,
@@ -188,17 +186,18 @@ export class RuntimeInputRequests {
 
   updateCommandInputContinuation(inputCode: number): void {
     const key = String.fromCharCode(inputCode);
-    const numberPad = this.deps.keyboardInput.numberPadModeEnabled;
     // readchar/nh_poskey also collects counts and movement/menu prefixes.
     // Those waits belong to the command already being entered, not a new one.
     if (this.commandInputContinuation === "count" && (inputCode === 8 || inputCode === 127)) {
       return; // Editing a count still leaves its command pending.
     }
-    if ((!numberPad || this.commandInputContinuation === "count") && /^\d$/.test(key)) {
+    // Number pad layout: 'n' starts a count, digits move unless a count is
+    // being typed, and '5', '-' and M-5 are prefixes like g, G, m, M and F.
+    if (this.commandInputContinuation === "count" && /^\d$/.test(key)) {
       this.commandInputContinuation = "count";
-    } else if (numberPad && key === "n") {
+    } else if (key === "n") {
       this.commandInputContinuation = "count";
-    } else if (/^[gGmMF]$/.test(key) || (numberPad && (key === "5" || key === "-" || inputCode === 0xb5))) {
+    } else if (/^[gGmMF5-]$/.test(key) || inputCode === 0xb5) {
       this.commandInputContinuation = "prefix";
     } else {
       this.commandInputContinuation = "none";
@@ -335,10 +334,6 @@ export class RuntimeInputRequests {
         this.deps.positionInput.farLookOrigin = null;
         this.deps.positionInput.setPositionInputActive(false);
       }
-    }
-
-    if (this.awaitingQuestionInput) {
-      this.deps.keyboardInput.updateNumberPadModeFromInput(key);
     }
 
     const inputCode = this.deps.keyboardInput.processKey(key);

@@ -95,7 +95,6 @@ export interface MouseInputDependencies {
     | "sendInput"
     | "sendMouseInput"
     | "sendInputSequence"
-    | "numberPadModeEnabled"
     | "submitDirectionAnswer"
   >;
   readonly movementInput: Pick<
@@ -350,7 +349,7 @@ export class MouseInput {
     this.dependencies.audioHapticsPlatform.resumeFmodFromUserGesture();
     const p = this.dependencies.playerMovement.playerPos;
     this.dependencies.combatAttribution.updateDirectionalAttackContextFromTarget(p.x+dx,p.y+dy);
-    this.dependencies.inputCommands.sendInputSequence(["F",questDirectionKey(dx,dy,this.dependencies.inputCommands.numberPadModeEnabled)]);
+    this.dependencies.inputCommands.sendInputSequence(["F",questDirectionKey(dx,dy)]);
     return true;
   }
 

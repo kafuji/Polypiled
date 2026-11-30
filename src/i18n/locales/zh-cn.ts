@@ -127,12 +127,6 @@ export const zhCnOverrides = {
         description:
           "开始新游戏时询问是否进入教程。关闭后将应用 `!tutorial` 并立即开始正常游戏。",
       },
-      number_pad: {
-        label: "移动按键",
-        description:
-          "选择 NetHack 移动使用数字小键盘（`number_pad:1`）还是传统 vi 键（`number_pad:0`）。",
-        options: { numeric: "数字小键盘", vi: "vi 键" },
-      },
       autopickup: { label: "自动拾取", description: "自动拾取在拾取类型中选中的物品类别。" },
       pickup_types: {
         label: "拾取类型",
@@ -657,8 +651,6 @@ export const zhCnOverrides = {
         "点击一个方向，或使用左摇杆/方向键预览并在松开后确认。中心圆圈表示以自己为目标。使用 < 或 > 走楼梯。按 ESC 取消。",
       numpad:
         "点击一个方向。中心圆圈表示以自己为目标。你也可以使用小键盘（1-4、6-9）、方向键、<、> 或 s。按 ESC 取消。",
-      viKeys:
-        "点击一个方向。中心圆圈表示以自己为目标。你也可以使用 hjkl/yubn、方向键、<、> 或 s。按 ESC 取消。",
       fps: "瞄准目标。左键或 W 确认。S 以自己为目标。A/D 或右键取消。",
     },
     inventoryContextActions: {

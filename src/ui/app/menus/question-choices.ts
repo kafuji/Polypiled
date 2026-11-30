@@ -6,17 +6,8 @@ import {
 } from "../shared/translations";
 
 /** Question parsing, legacy runtime choice layouts and inventory selections. */
-export const getDirectionHelpText = (
-  numberPadModeEnabled: boolean,
-  controllerEnabled: boolean,
-) =>
-  numberPadModeEnabled
-    ? controllerEnabled
-      ? t.directionHelp.controller
-      : t.directionHelp.numpad
-    : controllerEnabled
-      ? t.directionHelp.controller
-      : t.directionHelp.viKeys;
+export const getDirectionHelpText = (controllerEnabled: boolean) =>
+  controllerEnabled ? t.directionHelp.controller : t.directionHelp.numpad;
 
 export function expandChoiceSpec(spec: string): string[] {
   const normalized = String(spec || "")

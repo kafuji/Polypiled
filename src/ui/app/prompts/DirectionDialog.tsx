@@ -13,7 +13,6 @@ export interface DirectionDialogProps {
   controller: Nethack3DEngineController | null;
   renderMobileDialogCloseButton: (onClick: () => void, label?: string) => JSX.Element | null;
   isFpsPlayMode: boolean;
-  numberPadModeEnabled: boolean;
   clientOptions: Nh3dClientOptions;
 }
 
@@ -22,7 +21,6 @@ export function DirectionDialog({
   controller,
   renderMobileDialogCloseButton,
   isFpsPlayMode,
-  numberPadModeEnabled,
   clientOptions,
 }: DirectionDialogProps) {
   return (
@@ -48,10 +46,7 @@ export function DirectionDialog({
           <div className="nh3d-direction-fps-hint">
             {isFpsPlayMode
               ? t.directionHelp.fps
-              : getDirectionHelpText(
-                numberPadModeEnabled,
-                clientOptions.controllerEnabled,
-              )}
+              : getDirectionHelpText(clientOptions.controllerEnabled)}
           </div>
         </>
       ) : null}

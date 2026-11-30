@@ -273,15 +273,15 @@ export class WebXrControllerInput {
     if (!game.directionQuestion) return null;
     for (let object: THREE.Object3D | null = state.world?.object ?? null; object; object = object.parent) {
       switch (object.userData.directionPromptOverlayButtonId) {
-        case "northwest": return questDirectionKey(-1, -1, game.numberPadModeEnabled);
-        case "north": return questDirectionKey(0, -1, game.numberPadModeEnabled);
-        case "northeast": return questDirectionKey(1, -1, game.numberPadModeEnabled);
-        case "west": return questDirectionKey(-1, 0, game.numberPadModeEnabled);
+        case "northwest": return questDirectionKey(-1, -1);
+        case "north": return questDirectionKey(0, -1);
+        case "northeast": return questDirectionKey(1, -1);
+        case "west": return questDirectionKey(-1, 0);
         case "self": return "s";
-        case "east": return questDirectionKey(1, 0, game.numberPadModeEnabled);
-        case "southwest": return questDirectionKey(-1, 1, game.numberPadModeEnabled);
-        case "south": return questDirectionKey(0, 1, game.numberPadModeEnabled);
-        case "southeast": return questDirectionKey(1, 1, game.numberPadModeEnabled);
+        case "east": return questDirectionKey(1, 0);
+        case "southwest": return questDirectionKey(-1, 1);
+        case "south": return questDirectionKey(0, 1);
+        case "southeast": return questDirectionKey(1, 1);
         case "up": return "<";
         case "down": return ">";
       }
@@ -293,7 +293,7 @@ export class WebXrControllerInput {
     if (!target || !Number.isSafeInteger(playerX) || !Number.isSafeInteger(playerY)) return null;
     const direction = this.navigation?.direction(target.x-playerX,target.y-playerY) ?? {dx:Math.sign(target.x-playerX),dy:Math.sign(target.y-playerY)};
     if (!direction.dx && !direction.dy) return "s";
-    return questDirectionKey(direction.dx, direction.dy, game.numberPadModeEnabled);
+    return questDirectionKey(direction.dx, direction.dy);
   }
   private updateGrip(state: PointerState, down: boolean, tabletop: boolean): void {
     if (state.gripBlocked) { if (!down) state.gripBlocked = false; return; }

@@ -2,7 +2,6 @@ import type { NethackRuntimeVersion } from "./types";
 import { isLoggingEnabled } from "../logging";
 import { RuntimePortraitDialogs } from "./local/messages/portrait-dialog";
 import { nearbySpeakerTile } from "../plus/portrait-dialog/actors";
-import { extractRuntimeNumberPadModeEnabled } from "./number-pad-mode";
 import { createRuntimeSystems, type RuntimeSystems } from "./local/create-runtime-systems";
 import type { RuntimeEventHandler, RuntimeStartupOptions, RuntimeEvent } from "./types";
 import { RuntimeProtocolSession } from "./protocol/session";
@@ -146,11 +145,6 @@ class LocalNetHackRuntime {
 
   requestRuntimeGlobalsSnapshot(): void {
     const snapshot = this.systems.globalSnapshots.buildRuntimeGlobalsSnapshot();
-    const restoredNumberPadMode =
-      extractRuntimeNumberPadModeEnabled(snapshot);
-    if (restoredNumberPadMode !== null) {
-      this.systems.keyboardInput.numberPadModeEnabled = restoredNumberPadMode;
-    }
     this.emit({
       type: "runtime_globals_snapshot",
       snapshot,
@@ -452,7 +446,7 @@ class LocalNetHackRuntime {
       case "shim_status_enablefield":
         return this.systems.status.handleShimStatusEnablefield(args);
       case "shim_number_pad":
-        return this.systems.keyboardInput.handleShimNumberPad(args);
+        return this.systems.keyboardInput.handleShimNumberPad();
 
       case "shim_delay_output":
         return this.systems.travel.handleShimDelayOutput();

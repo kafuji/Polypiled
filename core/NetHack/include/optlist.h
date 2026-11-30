@@ -543,7 +543,8 @@ static int optfn_##a(int, int, boolean, char *, char *);
     NHOPTB(null, Advanced, 0, opt_out, set_in_game,
            On, Yes, No, No, NoAlias, &flags.null, Term_False,
            "allow nulls to be sent to terminal")
-    NHOPTC(number_pad, General, 1, opt_in, set_in_game,
+    /* Polypiled: fixed on (options.c), so not offered in the 'O' menu */
+    NHOPTC(number_pad, General, 1, opt_in, set_in_config,
                 No, Yes, No, Yes, NoAlias,
                 "use the number pad for movement")
     NHOPTC(objects, Advanced, MAXOCLASSES, opt_in, set_in_config,

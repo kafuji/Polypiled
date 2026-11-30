@@ -88,7 +88,6 @@ export interface InputCommandsDependencies {
     | "isFpsMode"
     | "isMovementInput"
     | "isNumpadRunPrefixInput"
-    | "isRunMovementInput"
     | "isRunPrefixInput"
     | "lastMovementInputAtMs"
     | "resolveDirectionFromDelta"
@@ -120,7 +119,6 @@ export interface InputCommandsDependencies {
     "activeQuestionText"
     | "hideQuestion"
     | "isInQuestion"
-    | "isNumberPadModeQuestion"
   >;
   readonly runTelemetry: Pick<
     RunTelemetry,
@@ -200,8 +198,6 @@ export class InputCommands {
   lastRepeatDirectionInput: string | null = null;
 
   skipNextMobileFpsClickLookPromptMessage: boolean = false;
-
-  numberPadModeEnabled: boolean = true;
 
   setRepeatActionVisible(visible: boolean): void {
     if (this.repeatActionVisible === visible) {
@@ -354,13 +350,9 @@ export class InputCommands {
       case "kick":
         return { kind: "input", input: `${this.ctrlInputPrefix}d` };
       case "loot":
-        return this.numberPadModeEnabled
-          ? { kind: "input", input: "l" }
-          : { kind: "input", input: `${this.metaInputPrefix}l` };
+        return { kind: "input", input: "l" };
       case "name":
-        return this.numberPadModeEnabled
-          ? { kind: "input", input: "N" }
-          : { kind: "input", input: `${this.metaInputPrefix}n` };
+        return { kind: "input", input: "N" };
       case "offer":
         return { kind: "input", input: `${this.metaInputPrefix}o` };
       case "open":
@@ -386,9 +378,7 @@ export class InputCommands {
       case "throw":
         return { kind: "input", input: "t" };
       case "untrap":
-        return this.numberPadModeEnabled
-          ? { kind: "input", input: "u" }
-          : { kind: "input", input: `${this.metaInputPrefix}u` };
+        return { kind: "input", input: "u" };
       case "wear":
         return { kind: "input", input: "W" };
       case "wield":
@@ -748,40 +738,6 @@ export class InputCommands {
       this.dependencies.tileUpdates.requestDirectionalAnswerTileRefresh(normalized);
     }
     this.dependencies.directionPrompts.hideDirectionQuestion();
-  }
-
-  setNumberPadModeEnabled(
-    enabled: boolean,
-    options: { announce?: boolean } = {},
-  ): void {
-    const normalized = Boolean(enabled);
-    if (this.numberPadModeEnabled === normalized) {
-      return;
-    }
-    this.numberPadModeEnabled = normalized;
-    const modeLabel = normalized ? "numpad" : "hjklyubn";
-    console.log(`🎮 Number pad mode set to ${modeLabel}`);
-    if (options.announce !== false) {
-      this.dependencies.engineMessages.addSystemMessage(`Number pad mode: ${modeLabel}`);
-    }
-    this.dependencies.engineState.uiAdapter.setNumberPadModeEnabled(normalized);
-  }
-
-  updateNumberPadModeFromChoice(choice: string): void {
-    if (!this.dependencies.questionMenus.isNumberPadModeQuestion(this.dependencies.questionMenus.activeQuestionText)) {
-      return;
-    }
-    const normalizedChoice = String(choice || "").trim();
-    if (!normalizedChoice) {
-      return;
-    }
-    if (normalizedChoice === "0") {
-      this.setNumberPadModeEnabled(false);
-      return;
-    }
-    if (normalizedChoice === "1" || normalizedChoice === "2") {
-      this.setNumberPadModeEnabled(true);
-    }
   }
 
   chooseDirection(directionKey: string): void {
@@ -1149,10 +1105,7 @@ export class InputCommands {
       this.dependencies.camera.fpsAutoTurnTargetYaw = null;
       this.dependencies.audioHapticsPlatform.armPendingPlayerFootstepSound();
       this.dependencies.playerMovement.setFpsPredictedPlayerTileFromMovementInput(resolvedInput);
-      if (this.dependencies.movementInput.isRunMovementInput(resolvedInput)) {
-        this.dependencies.camera.lastRunLikeInputAtMs = nowMs;
-        this.dependencies.movementInput.armPlayerCliparoundInputCooldown();
-      } else if (this.dependencies.movementInput.isNumpadRunPrefixInput(resolvedInput)) {
+      if (this.dependencies.movementInput.isNumpadRunPrefixInput(resolvedInput)) {
         this.dependencies.camera.lastRunLikeInputAtMs = nowMs;
         this.dependencies.movementInput.armPlayerCliparoundInputCooldown();
       }
@@ -1205,7 +1158,7 @@ export class InputCommands {
     const nowMs = Date.now();
     let hasMovementInput = false;
     let firstMovementInput: string | null = null;
-    const isForcedAttack = inputs[0] === "F" || (this.numberPadModeEnabled && inputs[0] === "-");
+    const isForcedAttack = inputs[0] === "F" || inputs[0] === "-";
     for (const input of inputs) {
       if (!isForcedAttack && this.dependencies.movementInput.isMovementInput(input)) {
         this.dependencies.camera.lastManualDirectionalInputAtMs = nowMs;
