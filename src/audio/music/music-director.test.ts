@@ -28,21 +28,18 @@ describe("MusicDirector", () => {
 
   it("fights when a hostile comes close, and holds after it leaves", () => {
     const d = new MusicDirector();
-    const far = { count: 1, maxDifficulty: 1, nearestDistance: 5 };
+    const far = { count: 1, nearestDistance: 5 };
     expect(d.update({ ...base, hostiles: far, nowMs: 0 })).toBe("calm");
     expect(d.update({ ...base, hostiles: { ...far, nearestDistance: 2 }, nowMs: 100 })).toBe("combat");
     expect(d.update({ ...base, hostiles: null, nowMs: 1000, turn: 101 })).toBe("combat");
     expect(d.update({ ...base, hostiles: null, nowMs: 5000, turn: 110 })).toBe("calm");
   });
 
-  it("enters danger when something in view far outmatches the hero", () => {
+  it("keeps a strong monster in view out of danger: it is only a fight", () => {
     const d = new MusicDirector();
-    const dragon = { count: 1, maxDifficulty: 20, nearestDistance: 8 };
-    expect(d.update({ ...base, experienceLevel: 14, hostiles: dragon, nowMs: 0 })).toBe("danger");
-    // A seasoned hero is not daunted, nor is one who cannot tell (hallucinating: 0).
-    const e = new MusicDirector();
-    expect(e.update({ ...base, experienceLevel: 15, hostiles: dragon, nowMs: 0 })).toBe("calm");
-    expect(e.update({ ...base, experienceLevel: 1, hostiles: { ...dragon, maxDifficulty: 0 }, nowMs: 0 })).toBe("calm");
+    const dragon = { count: 1, nearestDistance: 8 };
+    expect(d.update({ ...base, hostiles: dragon, nowMs: 0 })).toBe("calm");
+    expect(d.update({ ...base, hostiles: { ...dragon, nearestDistance: 1 }, nowMs: 100 })).toBe("combat");
   });
 
   it("enters danger below 1/3 HP and needs 45% to leave", () => {
