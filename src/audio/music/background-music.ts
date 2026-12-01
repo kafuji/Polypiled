@@ -17,8 +17,6 @@ export type BackgroundMusicStats = {
   hp: number;
   maxHp: number;
   time: number;
-  /** Experience level, to tell how outmatched the hero is. */
-  level?: number;
 };
 
 /** What the game core reports with each knowledge frame (src/runtime/knowledge.ts). */
@@ -296,7 +294,6 @@ export class BackgroundMusic {
       maxHp: this.stats.maxHp,
       turn: this.stats.time,
       dangerCondition: this.dangerCondition,
-      experienceLevel: this.stats.level,
       hostiles: this.hostiles,
     });
     // The Wizard's track rides on the combat channel and outranks every mood.

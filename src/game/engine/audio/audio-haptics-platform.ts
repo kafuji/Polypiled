@@ -201,7 +201,6 @@ export class AudioHapticsPlatform {
         hp: stats.hp,
         maxHp: stats.maxHp,
         time: stats.time,
-        level: stats.level,
       },
       dangerCondition,
       resolveMusicStatusEffects(stats.conditionMask),
