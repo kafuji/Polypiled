@@ -197,7 +197,7 @@ describe('rule changes', { concurrency: true }, () => {
     assert.ok(result.statusChanges.ene, 'casting costs Pw');
     const gains = [];
     for (let turn = 0; turn < 40; turn++) {
-      const searched = await game.act({ keys: ['s'] });
+      const searched = await game.act({ keys: ['m', 's'] }); // m: a monster in view doesn't stop the search
       if (searched.statusChanges.ene) gains.push(Number(searched.statusChanges.time.to));
     }
     assert.ok(gains.length >= 3, `Pw came back at turns ${gains}`);

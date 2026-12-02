@@ -1707,6 +1707,7 @@ embrace_begin(struct monst *mon, int stage)
 
     embrace_who(mon, who);
     (void) stop_donning((struct obj *) 0);
+    stop_occupation(); /* the hero gets to react on every step */
     if (canseemon(mon))
         You_feel("very attracted to %s.", mon_nam(mon));
     else
@@ -1742,6 +1743,7 @@ embrace_step(struct monst *mon)
         }
         /* there is no getting away */
         mnexto(mon, RLOC_NOMSG);
+        stop_occupation();
         if (m_next2u(mon) && canspotmon(mon))
             pline_mon(mon, "%s is suddenly at your side.", Monnam(mon));
         return MMOVE_MOVED;
@@ -1749,6 +1751,7 @@ embrace_step(struct monst *mon)
     if (unresponsive())
         return MMOVE_DONE; /* waits for the hero to come round */
 
+    stop_occupation(); /* the hero gets to react on every step */
     embrace_who(mon, who);
     if ((obj = embrace_next_armor(&str)) != 0) {
         if (Deaf) {
@@ -1898,7 +1901,7 @@ pet_quirks(struct monst *mtmp)
             edog->omens++;
         }
         if (edog->omens >= 2 && m_next2u(mtmp) && !unresponsive()
-            && !rn2(10)) {
+            && !rn2(40)) {
             embrace_begin(mtmp, EMBRACE_JEALOUS);
             return MMOVE_DONE;
         }
