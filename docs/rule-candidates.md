@@ -144,3 +144,12 @@ One line each, grouped by theme; `rule-changes.md` has the details.
 - Pets take orders through #chat: stay, follow (across stairs from anywhere
   on the level), do as they please, fetch, and, for those with hands, take
   something to wear or wield.
+- Pet loyalty: the starting pet and a named dog never forget the hero,
+  horses forget slowly and other pets more slowly than in vanilla; cats go
+  off on their own for a while; a tame foocubus that grows too attached
+  tries to kill the hero, and only putting it out of action stops it.
+- Dogs, cats and horses met at random are 80% peaceful, 15% hostile and 5%
+  already tame.
+- Pets leave shopkeepers, watchmen and other peaceful monsters alone unless
+  ordered through #chat to attack anyone; then the hero answers for the
+  attack and any kill as if the hero had done it.

@@ -14,6 +14,14 @@ staticfn boolean pet_follows_far(struct monst *);
 staticfn boolean pet_takes_items(struct monst *);
 staticfn int pet_give_ok(struct obj *);
 staticfn void pet_take_item(struct monst *);
+staticfn int pet_memory_span(struct monst *);
+staticfn void end_sulk(struct monst *, boolean);
+staticfn void foocubus_bond(struct monst *);
+staticfn struct obj *embrace_next_armor(const char **);
+staticfn void embrace_who(struct monst *, char *);
+staticfn void embrace_begin(struct monst *, int);
+staticfn int embrace_step(struct monst *);
+staticfn void foocubus_scorn(struct monst *);
 
 enum arrival {
     Before_you =  0, /* monsters kept on migrating_mons for accessibility;
@@ -693,9 +701,20 @@ mon_catchup_elapsed_time(
     else
         mtmp->mspec_used -= imv;
 
-    /* reduce tameness for every 150 moves you are separated */
-    if (mtmp->mtame) {
-        int wilder = (imv + 75) / 150;
+    /* Polypiled: a cat off on its own comes back in its own time */
+    if (!mtmp->mtame && has_edog(mtmp) && EDOG(mtmp)->sulking) {
+        if (imv / 4 >= (int) EDOG(mtmp)->sulktime)
+            end_sulk(mtmp, FALSE);
+        else
+            EDOG(mtmp)->sulktime -= imv / 4;
+    }
+
+    /* reduce tameness for every 150 moves you are separated;
+       Polypiled: how long depends on the pet, and some never forget */
+    if (mtmp->mtame && pet_memory_span(mtmp)) {
+        int span = pet_memory_span(mtmp);
+        int wilder = (imv + span / 2) / span;
+
         if (mtmp->mtame > wilder)
             mtmp->mtame -= wilder; /* less tame */
         else if (mtmp->mtame > rn2(wilder))
@@ -710,7 +729,12 @@ mon_catchup_elapsed_time(
         && (carnivorous(mtmp->data) || herbivorous(mtmp->data))) {
         struct edog *edog = EDOG(mtmp);
 
-        if ((svm.moves > edog->hungrytime + 500 && mtmp->mhp < 3)
+        if (!pet_memory_span(mtmp)) {
+            /* Polypiled: one that never forgets waits, hungry, and
+               starts to starve a little after the hero is back */
+            if (edog->hungrytime < svm.moves - 450L)
+                edog->hungrytime = svm.moves - 450L;
+        } else if ((svm.moves > edog->hungrytime + 500 && mtmp->mhp < 3)
             || (svm.moves > edog->hungrytime + 750))
             mtmp->mtame = mtmp->mpeaceful = 0;
     }
@@ -821,6 +845,10 @@ keepdogs(
                   || EDOG(mtmp)->petcmd != PETCMD_STAY))
              /* Polypiled: one told to follow comes from farther off */
              || (!pets_only && pet_follows_far(mtmp))
+             /* Polypiled: a jealous foocubus won't let the hero get away */
+             || (!pets_only && has_edog(mtmp)
+                 && ((mtmp->mtame && EDOG(mtmp)->embrace >= EMBRACE_JEALOUS)
+                     || scorned_foocubus(mtmp)))
              /* the wiz will level t-port from anywhere to chase
                 the amulet; if you don't have it, will chase you
                 only if in range. -3. */
@@ -1165,8 +1193,15 @@ tamedog(
     struct obj *obj, /* food or scroll/spell */
     boolean givemsg)
 {
-    boolean blessed_scroll = FALSE;
+    boolean blessed_scroll = FALSE, scorned = FALSE;
 
+    /* Polypiled: a scorned foocubus answers nothing but a blessed scroll
+       of taming, and then even though it is a demon */
+    if (!mtmp->mtame && has_edog(mtmp) && EDOG(mtmp)->scorned) {
+        if (!obj || obj->otyp != SCR_TAMING || !obj->blessed)
+            return FALSE;
+        scorned = TRUE;
+    }
     if (obj && (obj->oclass == SCROLL_CLASS || obj->oclass == SPBOOK_CLASS)) {
         blessed_scroll = obj->blessed ? TRUE : FALSE;
         /* the rest of this routine assumes 'obj' represents food */
@@ -1263,7 +1298,7 @@ tamedog(
            with each other anymore] */
         || mtmp->isshk || mtmp->isgd || mtmp->ispriest || mtmp->isminion
         || is_covetous(mtmp->data) || is_human(mtmp->data)
-        || (is_demon(mtmp->data) && !is_demon(gy.youmonst.data))
+        || (is_demon(mtmp->data) && !is_demon(gy.youmonst.data) && !scorned)
         || (obj && dogfood(mtmp, obj) >= MANFOOD))
         return FALSE;
 
@@ -1276,6 +1311,14 @@ tamedog(
         initedog(mtmp, TRUE);
     } else {
         initedog(mtmp, FALSE);
+        /* Polypiled: a cat off on its own comes back as tame as it was */
+        if (EDOG(mtmp)->sulking) {
+            mtmp->mtame = max(mtmp->mtame, (schar) EDOG(mtmp)->sulktame);
+            EDOG(mtmp)->sulking = 0;
+        }
+        /* Polypiled: a scorned foocubus starts over from the bottom */
+        if (scorned)
+            mtmp->mtame = 1;
     }
 
     if (obj) { /* thrown food */
@@ -1518,6 +1561,11 @@ pet_orders(struct monst *mtmp)
     add_menu(win, &nul_glyphinfo, &any, 'g', 0, ATR_NONE, NO_COLOR,
              edog->fetch ? "Stop fetching things." : "Fetch things for me.",
              MENU_ITEMFLAGS_NONE);
+    any.a_int = 6;
+    add_menu(win, &nul_glyphinfo, &any, 'a', 0, ATR_NONE, NO_COLOR,
+             edog->brawl ? "Leave peaceful folk alone."
+                         : "Attack anyone you like.",
+             MENU_ITEMFLAGS_NONE);
     if (pet_takes_items(mtmp)) {
         any.a_int = 5;
         add_menu(win, &nul_glyphinfo, &any, 't', 0, ATR_NONE, NO_COLOR,
@@ -1555,8 +1603,392 @@ pet_orders(struct monst *mtmp)
     case 5:
         pet_take_item(mtmp);
         break;
+    case 6:
+        edog->brawl = !edog->brawl;
+        if (edog->brawl)
+            pline("%s looks eager for a fight.", Monnam(mtmp));
+        else
+            pline("%s settles down.", Monnam(mtmp));
+        break;
     }
     return 1;
+}
+
+/*
+ * Polypiled: loyalty.  How long a pet remembers the hero depends on what
+ * it is; cats go off on their own now and then; a foocubus can grow too
+ * attached for the hero's own good.
+ */
+
+/* turns apart for each point of tameness lost; 0 if it never forgets */
+staticfn int
+pet_memory_span(struct monst *mtmp)
+{
+    if (is_starting_pet(mtmp))
+        return 0;
+    if (is_domestic(mtmp->data)) {
+        /* a dog, once named, is the hero's for good */
+        if (mtmp->data->mlet == S_DOG && has_mgivenname(mtmp))
+            return 0;
+        if (mtmp->data->mlet == S_UNICORN)
+            return 1500;
+    }
+    return 450;
+}
+
+/* a cat that went off on its own comes back */
+staticfn void
+end_sulk(struct monst *mtmp, boolean msg)
+{
+    struct edog *edog = EDOG(mtmp);
+
+    edog->sulking = 0;
+    if (mtmp->mtame || !mtmp->mpeaceful || DEADMONSTER(mtmp))
+        return;
+    mtmp->mtame = max(1, (int) edog->sulktame);
+    if (msg) {
+        if (canspotmon(mtmp))
+            pline_mon(mtmp, "%s saunters back to you.", Monnam(mtmp));
+        newsym(mtmp->mx, mtmp->my);
+    }
+}
+
+/* a tame foocubus grows more attached */
+staticfn void
+foocubus_bond(struct monst *mtmp)
+{
+    struct edog *edog = EDOG(mtmp);
+
+    if (edog->bond < 15)
+        edog->bond++;
+    if (edog->bond >= 12)
+        edog->jealous = 1;
+}
+
+/* the next piece of the hero's armor to come off, as the usual seduction
+   takes them; Null when nothing is left */
+staticfn struct obj *
+embrace_next_armor(const char **str)
+{
+    if (uarmc) {
+        *str = cloak_simple_name(uarmc);
+        return uarmc;
+    }
+    if (uarm) {
+        *str = suit_simple_name(uarm);
+        return uarm;
+    }
+    if (uarmf) {
+        *str = "boots";
+        return uarmf;
+    }
+    /* gloves stay on under a cursed weapon */
+    if (uarmg && !welded(uwep)) {
+        *str = "gloves";
+        return uarmg;
+    }
+    if (uarms) {
+        *str = "shield";
+        return uarms;
+    }
+    if (uarmh) {
+        *str = helm_simple_name(uarmh);
+        return uarmh;
+    }
+    if (uarmu) {
+        *str = "shirt";
+        return uarmu;
+    }
+    return (struct obj *) 0;
+}
+
+/* how the hero refers to the foocubus: by name, or by voice */
+staticfn void
+embrace_who(struct monst *mon, char *buf)
+{
+    Strcpy(buf, canseemon(mon) ? Monnam(mon) : mon->female ? "She" : "He");
+}
+
+/* a foocubus starts to undress the hero; the harmless kind and the deadly
+   kind begin the same way */
+staticfn void
+embrace_begin(struct monst *mon, int stage)
+{
+    char who[BUFSZ];
+    const char *str;
+
+    embrace_who(mon, who);
+    (void) stop_donning((struct obj *) 0);
+    stop_occupation(); /* the hero gets to react on every step */
+    if (canseemon(mon))
+        You_feel("very attracted to %s.", mon_nam(mon));
+    else
+        pline("Someone caresses you...");
+    if (Deaf)
+        urgent_pline("%s seems to murmur into your ear.", who);
+    else if (!embrace_next_armor(&str))
+        urgent_pline("%s murmurs sweet nothings into your ear.", who);
+    else
+        urgent_pline("%s murmurs in your ear, while helping you undress.",
+                     who);
+    EDOG(mon)->embrace = stage;
+}
+
+/* one turn of an embrace: one piece of armor comes off, then the end;
+   returns an MMOVE_ value, or -1 for the foocubus to move as usual */
+staticfn int
+embrace_step(struct monst *mon)
+{
+    struct edog *edog = EDOG(mon);
+    struct obj *obj;
+    const char *str;
+    char who[BUFSZ], qbuf[QBUFSZ];
+
+    if (!m_next2u(mon)) {
+        if (edog->embrace == EMBRACE_CARESS) {
+            /* the hero walked away; no harm done */
+            if (canspotmon(mon))
+                pline_mon(mon, "%s pouts.", Monnam(mon));
+            edog->embrace = EMBRACE_NONE;
+            mon->mspec_used = rnd(100);
+            return -1;
+        }
+        /* there is no getting away */
+        mnexto(mon, RLOC_NOMSG);
+        stop_occupation();
+        if (m_next2u(mon) && canspotmon(mon))
+            pline_mon(mon, "%s is suddenly at your side.", Monnam(mon));
+        return MMOVE_MOVED;
+    }
+    if (unresponsive())
+        return MMOVE_DONE; /* waits for the hero to come round */
+
+    stop_occupation(); /* the hero gets to react on every step */
+    embrace_who(mon, who);
+    if ((obj = embrace_next_armor(&str)) != 0) {
+        if (Deaf) {
+            pline("%s takes off your %s.", who, str);
+        } else {
+            SetVoice(mon, 0, 80, 0);
+            Sprintf(qbuf, "\"Shall I remove your %s, %s?\"", str,
+                    (!rn2(2) ? "lover" : !rn2(2) ? "dear" : "sweetheart"));
+            if (y_n(qbuf) == 'n') {
+                if (edog->embrace == EMBRACE_CARESS) {
+                    pline("%s pouts.", who);
+                    edog->embrace = EMBRACE_NONE;
+                    mon->mspec_used = rn1(100, 100);
+                } else {
+                    foocubus_scorn(mon);
+                }
+                return MMOVE_DONE;
+            }
+        }
+        remove_worn_item(obj, TRUE);
+        return MMOVE_DONE;
+    }
+
+    switch (edog->embrace) {
+    case EMBRACE_CARESS:
+        urgent_pline(
+             "Time stands still while you and %s lie in each other's arms...",
+                     noit_mon_nam(mon));
+        You_feel("refreshed.");
+        if (Upolyd)
+            u.mh = min(u.mhmax, u.mh + rnd(u.ulevel + 5));
+        else
+            u.uhp = min(u.uhpmax, u.uhp + rnd(u.ulevel + 5));
+        disp.botl = TRUE;
+        edog->embrace = EMBRACE_NONE;
+        mon->mspec_used = rn1(300, 200);
+        foocubus_bond(mon);
+        break;
+    case EMBRACE_JEALOUS:
+        pline("%s holds you tight.", who);
+        if (!Deaf) {
+            SetVoice(mon, 0, 80, 0);
+            verbalize("Now nothing can keep us apart...");
+        }
+        edog->embrace = EMBRACE_HOLD;
+        break;
+    case EMBRACE_HOLD:
+        if (!Deaf) {
+            SetVoice(mon, 0, 80, 0);
+            verbalize("Together forever, my love.");
+        }
+        pline("%s drives a blade into your heart!", who);
+        edog->embrace = EMBRACE_NONE;
+        svk.killer.format = KILLED_BY;
+        Snprintf(svk.killer.name, sizeof svk.killer.name,
+                 "the embrace of a jealous %s", mon_pmname(mon));
+        done(DIED);
+        /* life-saved: the foocubus alone goes */
+        if (canspotmon(mon))
+            pline_mon(mon, "%s falls lifeless at your side.", Monnam(mon));
+        mondied(mon);
+        return DEADMONSTER(mon) ? MMOVE_DIED : MMOVE_DONE;
+    }
+    return MMOVE_DONE;
+}
+
+/* the hero backed out of a deadly embrace */
+staticfn void
+foocubus_scorn(struct monst *mon)
+{
+    struct edog *edog = EDOG(mon);
+
+    edog->embrace = EMBRACE_NONE;
+    edog->jealous = 0;
+    edog->omens = 0;
+    edog->bond = 0;
+    edog->scorned = 1;
+    mon->mtame = 0;
+    mon->mpeaceful = 0;
+    set_malign(mon);
+    if (mon->mleashed)
+        m_unleash(mon, FALSE);
+    mon->mstrategy &= ~STRAT_WAITMASK;
+    if (helpless(mon)) {
+        You("sense that %s will never forgive you.", mon_nam(mon));
+    } else {
+        if (canspotmon(mon))
+            pline_mon(mon, "%s face twists with rage!",
+                      s_suffix(Monnam(mon)));
+        if (!Deaf) {
+            SetVoice(mon, 0, 80, 0);
+            verbalize("How could you!");
+        }
+    }
+    newsym(mon->mx, mon->my);
+}
+
+/* the quirks of a pet's kind, on its move; returns an MMOVE_ value when
+   they took the move, or -1 for the pet to move as usual */
+int
+pet_quirks(struct monst *mtmp)
+{
+    struct edog *edog;
+
+    if (!mtmp->mtame || !has_edog(mtmp))
+        return -1;
+    edog = EDOG(mtmp);
+
+    /* a cat goes off on its own now and then */
+    if (is_domestic(mtmp->data) && mtmp->data->mlet == S_FELINE
+        && !mtmp->mleashed && mtmp != u.usteed && !rn2(1500)) {
+        edog->sulking = 1;
+        edog->sulktame = (unsigned) min((int) mtmp->mtame, 31);
+        edog->sulktime = (unsigned) rn1(76, 25); /* 100 to 400 turns */
+        mtmp->mtame = 0;
+        if (canspotmon(mtmp))
+            pline_mon(mtmp, "%s wanders off on %s own.", Monnam(mtmp),
+                      mhis(mtmp));
+        newsym(mtmp->mx, mtmp->my);
+        return MMOVE_NOTHING;
+    }
+
+    if (mtmp->data != &mons[PM_AMOROUS_DEMON])
+        return -1;
+    if (edog->embrace)
+        return embrace_step(mtmp);
+    if (!SYSOPT_SEDUCE || mtmp->mcan
+        || could_seduce(mtmp, &gy.youmonst, (struct attack *) 0) != 1)
+        return -1;
+    if (edog->jealous) {
+        /* warning signs before the deadly embrace */
+        if (edog->omens < 3 && canseemon(mtmp) && !rn2(40)) {
+            switch (rn2(Deaf ? 2 : 3)) {
+            case 0:
+                pline_mon(mtmp, "%s gazes at you with a strangely fixed look.",
+                          Monnam(mtmp));
+                break;
+            case 1:
+                pline("Something glints behind %s back.",
+                      s_suffix(mon_nam(mtmp)));
+                break;
+            default:
+                pline_mon(mtmp, "%s keeps whispering your name.",
+                          Monnam(mtmp));
+                break;
+            }
+            edog->omens++;
+        }
+        if (edog->omens >= 2 && m_next2u(mtmp) && !unresponsive()
+            && !rn2(40)) {
+            embrace_begin(mtmp, EMBRACE_JEALOUS);
+            return MMOVE_DONE;
+        }
+        return -1;
+    }
+    if (!rn2(600))
+        foocubus_bond(mtmp);
+    if (m_next2u(mtmp) && !mtmp->mspec_used && !unresponsive()
+        && !rn2(150)) {
+        embrace_begin(mtmp, EMBRACE_CARESS);
+        return MMOVE_DONE;
+    }
+    return -1;
+}
+
+/* once a turn, for every monster that has been a pet */
+void
+pet_loyalty_tick(struct monst *mtmp)
+{
+    struct edog *edog = EDOG(mtmp);
+
+    if (edog->sulking) {
+        if (mtmp->mtame || !mtmp->mpeaceful)
+            edog->sulking = 0; /* fed, or angered, in the meantime */
+        else if (!(svm.moves % 4)
+                 && (!edog->sulktime || !--edog->sulktime))
+            end_sulk(mtmp, TRUE);
+    }
+    if (edog->embrace) {
+        if (!mtmp->mtame) {
+            edog->embrace = EMBRACE_NONE;
+        } else if (helpless(mtmp)) {
+            /* put to sleep or paralysed: as good as backing out */
+            if (edog->embrace >= EMBRACE_JEALOUS)
+                foocubus_scorn(mtmp);
+            else
+                edog->embrace = EMBRACE_NONE;
+        }
+    }
+}
+
+/* the hero attacks a pet; TRUE if that turned a deadly embrace into
+   hatred */
+boolean
+embrace_attacked(struct monst *mtmp)
+{
+    if (!mtmp->mtame || !has_edog(mtmp) || !EDOG(mtmp)->embrace)
+        return FALSE;
+    if (EDOG(mtmp)->embrace == EMBRACE_CARESS) {
+        EDOG(mtmp)->embrace = EMBRACE_NONE;
+        return FALSE;
+    }
+    foocubus_scorn(mtmp);
+    return TRUE;
+}
+
+/* the pet changed form: whatever a foocubus felt is over */
+void
+embrace_ends(struct monst *mtmp)
+{
+    struct edog *edog = EDOG(mtmp);
+
+    edog->embrace = EMBRACE_NONE;
+    edog->jealous = 0;
+    edog->omens = 0;
+    edog->bond = 0;
+}
+
+/* a foocubus that the hero spurned, and that hunts the hero for it */
+boolean
+scorned_foocubus(struct monst *mtmp)
+{
+    return (boolean) (has_edog(mtmp) && EDOG(mtmp)->scorned
+                      && !mtmp->mtame && !mtmp->mpeaceful
+                      && mtmp->data == &mons[PM_AMOROUS_DEMON]);
 }
 
 /*dog.c*/

@@ -28,6 +28,11 @@ staticfn void m_respond_medusa(struct monst *);
 staticfn void qst_guardians_respond(void);
 staticfn void peacefuls_respond(struct monst *);
 staticfn void wake_nearto_core(coordxy, coordxy, int, boolean);
+staticfn void kill_punish(struct monst *, struct permonst *);
+staticfn void kill_align(struct monst *, struct permonst *);
+staticfn void pet_kill_blame(struct monst *, struct permonst *);
+/* Polypiled: see set_ordered_attacker() */
+static struct monst *ordered_attacker = (struct monst *) 0;
 staticfn void m_restartcham(struct monst *);
 staticfn boolean restrap(struct monst *);
 staticfn int pick_animal(void);
@@ -1215,6 +1220,10 @@ m_calcdistress(struct monst *mtmp)
         mtmp->mcanmove = 1;
     if (mtmp->mfleetim && !--mtmp->mfleetim)
         mtmp->mflee = 0;
+
+    /* Polypiled: cats come back, foocubi notice being put to sleep */
+    if (has_edog(mtmp))
+        pet_loyalty_tick(mtmp);
 
     /* FIXME: mtmp->mlstmv ought to be updated here */
 }
@@ -3273,9 +3282,17 @@ corpse_chance(
 void
 mondied(struct monst *mdef)
 {
+    struct permonst *mptr = mdef->data;
+    /* Polypiled: killed by a pet's attack on the hero's orders */
+    boolean blame = (ordered_attacker && mdef != ordered_attacker
+                     && !mdef->mtame
+                     && (mdef->mpetvictim || mdef->mpeaceful));
+
     mondead(mdef);
     if (!DEADMONSTER(mdef))
         return; /* lifesaved */
+    if (blame)
+        pet_kill_blame(mdef, mptr);
 
     /* this assumes that the dead monster's map coordinates remain accurate */
     if (corpse_chance(mdef, (struct monst *) 0, FALSE)
@@ -3502,6 +3519,115 @@ killed(struct monst *mtmp)
     xkilled(mtmp, XKILL_GIVEMSG);
 }
 
+/* Polypiled: the luck and murder penalties for killing mtmp, split out of
+   xkilled() so a kill by a pet sent at a peaceful monster costs the same */
+staticfn void
+kill_punish(struct monst *mtmp, struct permonst *mdat)
+{
+    int mndx = monsndx(mdat);
+
+    if (is_human(mdat)
+        && (!always_hostile(mdat) && mtmp->malign <= 0)
+        /* exclude role monsters */
+        && (mndx < PM_ARCHEOLOGIST || mndx > PM_WIZARD)
+        /* exclude plain "human", which isn't flagged as always hostile;
+           it is rare and most likely to occur as the result of resurrecting
+           a corpse or animating a statue and usually will be hostile */
+        && mndx != PM_HUMAN
+        /* only applicable if hero is lawful or neutral */
+        && u.ualign.type != A_CHAOTIC) {
+        HTelepat &= ~INTRINSIC;
+        change_luck(-2);
+        You("murderer!");
+        if (Blind && !Blind_telepat)
+            see_monsters(); /* Can't sense monsters any more. */
+    }
+    if ((mtmp->mpeaceful && !rn2(2)) || mtmp->mtame)
+        change_luck(-1);
+    if (is_unicorn(mdat) && sgn(u.ualign.type) == sgn(mdat->maligntyp)) {
+        change_luck(-5);
+        You_feel("guilty...");
+    }
+}
+
+/* Polypiled: the alignment side of killing mtmp, out of xkilled() */
+staticfn void
+kill_align(struct monst *mtmp, struct permonst *mdat)
+{
+    /* adjust alignment points */
+    if (mtmp->m_id == svq.quest_status.leader_m_id) { /* REAL BAD! */
+        adjalign(-(u.ualign.record + (int) ALIGNLIM / 2));
+        u.ugangr += 7; /* instantly become "extremely" angry */
+        change_luck(-20);
+        pline("That was %sa bad idea...",
+              u.uevent.qcompleted ? "probably " : "");
+        if (!svc.context.mon_moving)
+            iter_mons(anger_quest_guardians);
+    } else if (mdat->msound == MS_NEMESIS) { /* Real good! */
+        if (!svq.quest_status.killed_leader)
+            adjalign((int) (ALIGNLIM / 4));
+    } else if (mdat->msound == MS_GUARDIAN) { /* Bad */
+        adjalign(-(int) (ALIGNLIM / 8));
+        u.ugangr++;
+        change_luck(-4);
+        if (!Hallucination)
+            pline("That was probably a bad idea...");
+        else
+            pline("Whoopsie-daisy!");
+    } else if (mtmp->ispriest) {
+        adjalign((p_coaligned(mtmp)) ? -2 : 2);
+        /* cancel divine protection for killing your priest */
+        if (p_coaligned(mtmp))
+            u.ublessed = 0;
+        if (mdat->maligntyp == A_NONE)
+            adjalign((int) (ALIGNLIM / 4)); /* BIG bonus */
+    } else if (mtmp->mtame) {
+        adjalign(-15); /* bad!! */
+        /* your god is mighty displeased... */
+        if (!Hallucination) {
+            Soundeffect(se_distant_thunder, 40);
+            You_hear("the rumble of distant thunder...");
+        } else {
+            Soundeffect(se_applause, 40);
+            You_hear("the studio audience applaud!");
+        }
+        if (!unique_corpstat(mdat)) {
+            boolean mname = has_mgivenname(mtmp);
+
+            livelog_printf(LL_KILLEDPET, "murdered %s%s%s faithful %s",
+                           mname ? MGIVENNAME(mtmp) : "",
+                           mname ? ", " : "",
+                           uhis(), pmname(mdat, Mgender(mtmp)));
+        }
+    } else if (mtmp->mpeaceful)
+        adjalign(-5);
+
+    /* malign was already adjusted for u.ualign.type and randomization */
+    adjalign(mtmp->malign);
+}
+
+/* Polypiled: a pet acting on the hero's order to attack anyone; while its
+   attack is being carried out -- a bite, a breath weapon's ray, spit or a
+   thrown missile, all of which land within the attack -- any death it
+   causes among peacefuls, or among monsters it was set on, is the hero's */
+void
+set_ordered_attacker(struct monst *mtmp)
+{
+    ordered_attacker = mtmp;
+}
+
+/* the hero answers for mtmp's death as if the hero had struck the blow */
+staticfn void
+pet_kill_blame(struct monst *mtmp, struct permonst *mdat)
+{
+    boolean was_moving = svc.context.mon_moving;
+
+    svc.context.mon_moving = FALSE;
+    kill_punish(mtmp, mdat);
+    kill_align(mtmp, mdat);
+    svc.context.mon_moving = was_moving;
+}
+
 /* the player has killed the monster mtmp */
 void
 xkilled(
@@ -3678,87 +3804,14 @@ xkilled(
     newsym(x, y);
 
  cleanup:
-    /*
-     * Punish bad behavior.
-     */
-    if (is_human(mdat)
-        && (!always_hostile(mdat) && mtmp->malign <= 0)
-        /* exclude role monsters */
-        && (mndx < PM_ARCHEOLOGIST || mndx > PM_WIZARD)
-        /* exclude plain "human", which isn't flagged as always hostile;
-           it is rare and most likely to occur as the result of resurrecting
-           a corpse or animating a statue and usually will be hostile */
-        && mndx != PM_HUMAN
-        /* only applicable if hero is lawful or neutral */
-        && u.ualign.type != A_CHAOTIC) {
-        HTelepat &= ~INTRINSIC;
-        change_luck(-2);
-        You("murderer!");
-        if (Blind && !Blind_telepat)
-            see_monsters(); /* Can't sense monsters any more. */
-    }
-    if ((mtmp->mpeaceful && !rn2(2)) || mtmp->mtame)
-        change_luck(-1);
-    if (is_unicorn(mdat) && sgn(u.ualign.type) == sgn(mdat->maligntyp)) {
-        change_luck(-5);
-        You_feel("guilty...");
-    }
+    kill_punish(mtmp, mdat);
 
     /* give experience points */
     tmp = experience(mtmp, (int) svm.mvitals[mndx].died);
     more_experienced(tmp, 0);
     newexplevel(); /* will decide if you go up */
 
-    /* adjust alignment points */
-    if (mtmp->m_id == svq.quest_status.leader_m_id) { /* REAL BAD! */
-        adjalign(-(u.ualign.record + (int) ALIGNLIM / 2));
-        u.ugangr += 7; /* instantly become "extremely" angry */
-        change_luck(-20);
-        pline("That was %sa bad idea...",
-              u.uevent.qcompleted ? "probably " : "");
-        if (!svc.context.mon_moving)
-            iter_mons(anger_quest_guardians);
-    } else if (mdat->msound == MS_NEMESIS) { /* Real good! */
-        if (!svq.quest_status.killed_leader)
-            adjalign((int) (ALIGNLIM / 4));
-    } else if (mdat->msound == MS_GUARDIAN) { /* Bad */
-        adjalign(-(int) (ALIGNLIM / 8));
-        u.ugangr++;
-        change_luck(-4);
-        if (!Hallucination)
-            pline("That was probably a bad idea...");
-        else
-            pline("Whoopsie-daisy!");
-    } else if (mtmp->ispriest) {
-        adjalign((p_coaligned(mtmp)) ? -2 : 2);
-        /* cancel divine protection for killing your priest */
-        if (p_coaligned(mtmp))
-            u.ublessed = 0;
-        if (mdat->maligntyp == A_NONE)
-            adjalign((int) (ALIGNLIM / 4)); /* BIG bonus */
-    } else if (mtmp->mtame) {
-        adjalign(-15); /* bad!! */
-        /* your god is mighty displeased... */
-        if (!Hallucination) {
-            Soundeffect(se_distant_thunder, 40);
-            You_hear("the rumble of distant thunder...");
-        } else {
-            Soundeffect(se_applause, 40);
-            You_hear("the studio audience applaud!");
-        }
-        if (!unique_corpstat(mdat)) {
-            boolean mname = has_mgivenname(mtmp);
-
-            livelog_printf(LL_KILLEDPET, "murdered %s%s%s faithful %s",
-                           mname ? MGIVENNAME(mtmp) : "",
-                           mname ? ", " : "",
-                           uhis(), pmname(mdat, Mgender(mtmp)));
-        }
-    } else if (mtmp->mpeaceful)
-        adjalign(-5);
-
-    /* malign was already adjusted for u.ualign.type and randomization */
-    adjalign(mtmp->malign);
+    kill_align(mtmp, mdat);
 
 #if 0  /* HARDFOUGHT-only at present */
 #ifdef LIVELOG
@@ -4324,6 +4377,9 @@ setmangry(struct monst *mtmp, boolean via_attack)
 
     /* AIS: Should this be in both places, or just in wakeup()? */
     mtmp->mstrategy &= ~STRAT_WAITMASK;
+    /* Polypiled: attacking a foocubus in the middle of a deadly embrace */
+    if (via_attack && !svc.context.mon_moving && embrace_attacked(mtmp))
+        return;
     if (!mtmp->mpeaceful)
         return;
     /* [FIXME: this logic seems wrong; peaceful humanoids gasp or exclaim
@@ -5564,6 +5620,9 @@ newcham(
     }
     if (mtmp == u.usteed)
         poly_steed(mtmp, olddata);
+    /* Polypiled: a pet foocubus in another form feels nothing more */
+    if (has_edog(mtmp))
+        embrace_ends(mtmp);
 
     /* old form might not have been affected by Elbereth but perhaps the
        new form is */

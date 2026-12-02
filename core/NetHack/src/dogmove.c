@@ -18,6 +18,8 @@ staticfn int dog_goal(struct monst *, struct edog *, int, int, int);
 staticfn struct monst *find_targ(struct monst *, int, int, int);
 staticfn int find_friends(struct monst *, struct monst *, int);
 staticfn struct monst *best_target(struct monst *, boolean);
+staticfn boolean spares_peaceful(struct monst *, struct monst *);
+staticfn boolean ordered_attack(struct monst *, struct monst *);
 staticfn long score_targ(struct monst *, struct monst *);
 staticfn boolean can_reach_location(struct monst *, coordxy, coordxy, coordxy,
                                   coordxy) NONNULLARG1;
@@ -757,6 +759,48 @@ find_friends(struct monst *mtmp, struct monst *mtarg, int maxdist)
     return 0;
 }
 
+/* Polypiled: a pet doesn't attack a peaceful monster -- shopkeepers,
+   watchmen, priests -- unless the hero has told it that it may */
+staticfn boolean
+spares_peaceful(struct monst *mtmp, struct monst *mtarg)
+{
+    return (boolean) (has_edog(mtmp) && !EDOG(mtmp)->brawl
+                      && mtarg->mpeaceful && !mtarg->mtame && !Conflict);
+}
+
+/* Polypiled: a pet that the hero told it may attack anyone goes for a
+   peaceful monster on the hero's behalf, so the monster reacts as if the
+   hero had struck: it turns hostile, a shopkeeper gives chase, a temple
+   priest's god strikes, and the town watch takes note.  Deaths the attack
+   causes are charged to the hero too (see mondied()).  Returns TRUE when
+   the hero answers for this attack. */
+staticfn boolean
+ordered_attack(struct monst *mtmp, struct monst *mtarg)
+{
+    boolean was_moving = svc.context.mon_moving, was_peaceful;
+
+    if (!has_edog(mtmp) || !EDOG(mtmp)->brawl || Conflict)
+        return FALSE;
+    if (!mtarg->mpeaceful || mtarg->mtame)
+        return TRUE;
+    mtarg->mpetvictim = 1;
+    was_peaceful = mtarg->mpeaceful;
+    svc.context.mon_moving = FALSE;
+    if (canspotmon(mtarg))
+        pline_mon(mtmp, "%s goes for %s at your bidding!", Monnam(mtmp),
+                  mon_nam(mtarg));
+    mtarg->msleeping = 0;
+    setmangry(mtarg, TRUE);
+    if (was_peaceful && !mtarg->mpeaceful) {
+        if (mtarg->ispriest && *in_rooms(mtarg->mx, mtarg->my, TEMPLE))
+            ghod_hitsu(mtarg);
+        if (mtarg->isshk && !*u.ushops)
+            hot_pursuit(mtarg);
+    }
+    svc.context.mon_moving = was_moving;
+    return TRUE;
+}
+
 staticfn long
 score_targ(struct monst *mtmp, struct monst *mtarg)
 {
@@ -811,6 +855,9 @@ score_targ(struct monst *mtmp, struct monst *mtarg)
             score -= 3000L;
             return score;
         }
+        /* Polypiled: a pet leaves peacefuls alone unless told otherwise */
+        if (spares_peaceful(mtmp, mtarg))
+            return -5000L;
         /* Target hostile monsters in preference to peaceful ones */
         if (!mtarg->mpeaceful)
             score += 10;
@@ -943,7 +990,10 @@ pet_ranged_attk(struct monst *mtmp, boolean forced)
         } else {
             gb.bhitpos.x = mtmp->mx, gb.bhitpos.y = mtmp->my;
             gn.notonhead = FALSE;
+            if (ordered_attack(mtmp, mtarg))
+                set_ordered_attacker(mtmp);
             mstatus = mattackm(mtmp, mtarg);
+            set_ordered_attacker((struct monst *) 0);
 
             /* Shouldn't happen, really */
             if (mstatus & M_ATTK_AGR_DIED)
@@ -1002,7 +1052,7 @@ dog_move(
     int after) /* this is extra fast monster movement */
 {
     int omx, omy; /* original mtmp position */
-    int appr, whappr, udist;
+    int appr, whappr, udist, quirk;
     int i, j, k;
     struct edog *edog = (mtmp->mtame && has_edog(mtmp)) ? EDOG(mtmp) : 0;
     struct obj *obj = (struct obj *) 0;
@@ -1048,6 +1098,9 @@ dog_move(
         /* maybe we tamed him while being swallowed --jgm */
         return MMOVE_NOTHING;
     }
+    /* Polypiled: cats wander off, foocubi grow attached (dog.c) */
+    if (edog && (quirk = pet_quirks(mtmp)) >= 0)
+        return quirk;
 
     nix = omx; /* set before newdogpos */
     niy = omy;
@@ -1149,7 +1202,8 @@ dog_move(
                 || ((mtmp->mhp * 4 < mtmp->mhpmax
                      || mtmp2->data->msound == MS_GUARDIAN
                      || mtmp2->data->msound == MS_LEADER)
-                    && mtmp2->mpeaceful && !Conflict)) {
+                    && mtmp2->mpeaceful && !Conflict)
+                || spares_peaceful(mtmp, mtmp2)) {
                 continue;
             }
             if ((mtmp2->data == &mons[PM_FLOATING_EYE] && rn2(10)
@@ -1173,7 +1227,10 @@ dog_move(
 
             gb.bhitpos.x = nx, gb.bhitpos.y = ny;
             gn.notonhead = mtmp2->mx != nx || mtmp2->my != ny;
+            if (ordered_attack(mtmp, mtmp2))
+                set_ordered_attacker(mtmp);
             mstatus = mattackm(mtmp, mtmp2);
+            set_ordered_attacker((struct monst *) 0);
 
             /* aggressor (pet) died */
             if (mstatus & M_ATTK_AGR_DIED)

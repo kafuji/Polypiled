@@ -2003,6 +2003,12 @@ doseduce(struct monst *mon)
     int attr_tot, tried_gloves = 0;
     char qbuf[QBUFSZ], Who[QBUFSZ];
 
+    /* Polypiled: a scorned foocubus wants nothing of the kind */
+    if (scorned_foocubus(mon)) {
+        if (canspotmon(mon))
+            pline_mon(mon, "%s glares at you with hatred.", Monnam(mon));
+        return 0;
+    }
     if (mon->mcan || mon->mspec_used) {
         pline_mon(mon, "%s acts as though %s has got a %sheadache.",
                   Monnam(mon), mhe(mon), mon->mcan ? "severe " : "");

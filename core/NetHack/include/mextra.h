@@ -185,7 +185,22 @@ struct edog {
        so the save layout is unchanged */
     Bitfield(petcmd, 2);      /* PETCMD_FREE, PETCMD_STAY, PETCMD_FOLLOW */
     Bitfield(fetch, 1);       /* told to fetch things */
+    /* Polypiled: loyalty (dog.c); more spare bits of the same word */
+    Bitfield(sulking, 1);     /* a cat gone off on its own for a while */
+    Bitfield(sulktime, 8);    /* turns until it comes back, in fours */
+    Bitfield(sulktame, 5);    /* tameness it comes back with */
+    Bitfield(bond, 4);        /* foocubus: how attached it has grown */
+    Bitfield(jealous, 1);     /* foocubus: grown too attached */
+    Bitfield(omens, 2);       /* foocubus: warning signs shown so far */
+    Bitfield(embrace, 2);     /* foocubus: EMBRACE_* stage under way */
+    Bitfield(scorned, 1);     /* foocubus: the hero backed out */
+    Bitfield(brawl, 1);       /* told it may attack peacefuls too */
 };
+
+#define EMBRACE_NONE 0
+#define EMBRACE_CARESS 1  /* the harmless kind */
+#define EMBRACE_JEALOUS 2 /* the deadly kind, still undressing */
+#define EMBRACE_HOLD 3    /* the deadly kind, about to strike */
 
 #define PETCMD_FREE 0
 #define PETCMD_STAY 1
