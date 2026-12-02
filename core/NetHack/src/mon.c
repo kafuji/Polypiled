@@ -1216,6 +1216,10 @@ m_calcdistress(struct monst *mtmp)
     if (mtmp->mfleetim && !--mtmp->mfleetim)
         mtmp->mflee = 0;
 
+    /* Polypiled: cats come back, foocubi notice being put to sleep */
+    if (has_edog(mtmp))
+        pet_loyalty_tick(mtmp);
+
     /* FIXME: mtmp->mlstmv ought to be updated here */
 }
 
@@ -4324,6 +4328,9 @@ setmangry(struct monst *mtmp, boolean via_attack)
 
     /* AIS: Should this be in both places, or just in wakeup()? */
     mtmp->mstrategy &= ~STRAT_WAITMASK;
+    /* Polypiled: attacking a foocubus in the middle of a deadly embrace */
+    if (via_attack && !svc.context.mon_moving && embrace_attacked(mtmp))
+        return;
     if (!mtmp->mpeaceful)
         return;
     /* [FIXME: this logic seems wrong; peaceful humanoids gasp or exclaim
@@ -5564,6 +5571,9 @@ newcham(
     }
     if (mtmp == u.usteed)
         poly_steed(mtmp, olddata);
+    /* Polypiled: a pet foocubus in another form feels nothing more */
+    if (has_edog(mtmp))
+        embrace_ends(mtmp);
 
     /* old form might not have been affected by Elbereth but perhaps the
        new form is */

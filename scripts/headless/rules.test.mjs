@@ -43,6 +43,24 @@ async function waitUntil(game, turn) {
   throw new Error(`turn ${turn} not reached (at ${(await game.observe({ map: false })).turn})`);
 }
 
+/** Like waitUntil, but the hero fights off whatever comes to attack. */
+async function waitFighting(game, turn) {
+  for (let i = 0; i < 3000; i++) {
+    const { turn: now, hero, monsters } = await game.observe({ map: false });
+    if (now >= turn) return now;
+    const foe = monsters.find(monster => !monster.pet && !monster.peaceful && steps[`${monster.x - hero.x},${monster.y - hero.y}`]);
+    let result;
+    if (foe) {
+      await game.act({ keys: ['F'] });
+      result = await game.act({ move: steps[`${foe.x - hero.x},${foe.y - hero.y}`] });
+    } else {
+      result = await game.act({ keys: ['n', ...String(Math.min(20, turn - now)), 's'] });
+    }
+    if (result.prompt.kind !== 'command') await game.act({ dismiss: true });
+  }
+  throw new Error(`turn ${turn} not reached (at ${(await game.observe({ map: false })).turn})`);
+}
+
 /** Wish for something and return it (a wished-for item may not be identified). */
 async function wishFor(game, text) {
   const before = new Set((await game.inventory()).items.map(entry => entry.id));
@@ -55,6 +73,29 @@ async function slowDigestion(game) {
   const ring = await wishFor(game, 'blessed ring of slow digestion');
   let result = await game.act({ inventory: { op: 'puton', item: ring.letter, hand: 'left' } });
   for (let i = 0; i < 5 && result.prompt.kind !== 'command'; i++) result = await game.act({ dismiss: true });
+}
+
+const steps = { '-1,-1': 'nw', '0,-1': 'n', '1,-1': 'ne', '-1,0': 'w', '1,0': 'e', '-1,1': 'sw', '0,1': 's', '1,1': 'se' };
+
+/** Give the pet named by `name` the order matching `order`, waiting for it to come next to the hero. */
+async function orderPet(game, name, order) {
+  for (let i = 0; i < 40; i++) {
+    const { hero, monsters } = await game.observe({ map: false });
+    const pet = monsters.find(monster => monster.pet && name.test(monster.name ?? ''));
+    const step = pet && steps[`${pet.x - hero.x},${pet.y - hero.y}`];
+    if (step) {
+      await game.act({ extended: 'chat' });
+      const orders = await game.act({ move: step });
+      if (orders.prompt.kind === 'menu') {
+        await game.act({ select: [{ index: menuItem(orders, order).index }] });
+        return;
+      }
+      if (orders.prompt.kind !== 'command') await game.act({ dismiss: true });
+    } else {
+      await game.act({ keys: ['s'] });
+    }
+  }
+  throw new Error(`could not give ${name} the order ${order}`);
 }
 
 /** Open the cast menu and return the row of the spell. */
@@ -269,6 +310,25 @@ describe('rule changes', { concurrency: true }, () => {
     assert.equal(orders.prompt.kind, 'menu');
     assert.equal(orders.prompt.text, 'What do you tell the little dog?');
     assert.deepEqual(orders.prompt.items.map(entry => entry.text), ['Stay here.', 'Follow me.', 'Do as you please.', 'Fetch things for me.']);
+  });
+
+  test('Loyalty: pets left on another level for 1,650 turns are still tame (vanilla: wild after 1,500 at most)', async t => {
+    const { game, observation } = await debugGame(t);
+    await slowDigestion(game);
+    await game.createMonster('tame jackal');
+    // Bring both pets down a level, tell them to stay there, and go back up.
+    for (const name of [/little dog/, /jackal/]) await orderPet(game, name, /Follow me/);
+    await game.levelTeleport(2);
+    for (const name of [/little dog/, /jackal/]) await orderPet(game, name, /Stay here/);
+    await game.levelTeleport(1);
+    await game.teleport(observation.hero.x, observation.hero.y); // not into a vault
+    await waitFighting(game, (await game.observe({ map: false })).turn + 1650);
+    await game.levelTeleport(2);
+    const { monsters } = await game.reveal();
+    const dog = monsters.find(monster => /dog/.test(monster.name));
+    const jackal = monsters.find(monster => /jackal/.test(monster.name) && monster.tame);
+    assert.ok(dog?.tame, 'the starting pet never forgets');
+    assert.ok(jackal, 'a jackal loses a point only every 450 turns');
   });
 
   test('Damage in the log: the hit carries what the hero dealt, the blow what the hero took', async t => {

@@ -1002,7 +1002,7 @@ dog_move(
     int after) /* this is extra fast monster movement */
 {
     int omx, omy; /* original mtmp position */
-    int appr, whappr, udist;
+    int appr, whappr, udist, quirk;
     int i, j, k;
     struct edog *edog = (mtmp->mtame && has_edog(mtmp)) ? EDOG(mtmp) : 0;
     struct obj *obj = (struct obj *) 0;
@@ -1048,6 +1048,9 @@ dog_move(
         /* maybe we tamed him while being swallowed --jgm */
         return MMOVE_NOTHING;
     }
+    /* Polypiled: cats wander off, foocubi grow attached (dog.c) */
+    if (edog && (quirk = pet_quirks(mtmp)) >= 0)
+        return quirk;
 
     nix = omx; /* set before newdogpos */
     niy = omy;

@@ -7,7 +7,8 @@ Many of them are checked against the real core by
 `scripts/headless/rules.test.mjs` (`npm run test:rules`, also run in CI and on
 every core build): hunger, worn armor weight, overeating, food spoilage, power
 regeneration, spell memory, identification by engraving, bag of holding safety,
-polypiling, pet orders, Sokoban, the thieves' den and the midway level.
+polypiling, pet orders, pet loyalty, Sokoban, the thieves' den and the midway
+level.
 
 ## Food spoilage
 
@@ -630,3 +631,73 @@ of `struct edog`, so the save layout is unchanged.
   neither animals nor mindless. The hero hands over an item. The pet puts
   it on if it can wear it; otherwise it keeps it and may wield it on its
   own turn. Worn items must be taken off first.
+
+## Pet loyalty
+
+How long a pet remembers the hero, and how it behaves, depends on what it
+is. The state is kept in more spare bits of `struct edog`, so the save
+layout is unchanged.
+
+### Remembering the hero
+
+In vanilla a pet left on another level loses one point of tameness for
+every 150 turns apart, then turns wild or hostile
+(`mon_catchup_elapsed_time()` in `dog.c`). Now the span depends on the pet
+(`pet_memory_span()`):
+
+| Pet | Turns apart per point of tameness |
+| --- | --- |
+| The starting pet | never forgets |
+| A dog (domestic `d`) that has been named | never forgets |
+| A horse or pony (domestic `u`) | 1,500 |
+| Any other pet | 450 |
+
+A pet that never forgets doesn't go wild from hunger either. It waits,
+hungry, and starts to starve 50 turns after the hero comes back, so there is
+time to feed it.
+
+Abuse still works as in vanilla: a pet the hero keeps hurting can still
+turn on the hero.
+
+### Cats go off on their own
+
+A tame cat (domestic `f`) that is not on a leash now and then wanders off on
+its own (`pet_quirks()`, about once in 1,500 of its moves). It is then only
+peaceful, for 100 to 400 turns, and comes back as tame as it was. Food
+thrown to it brings it back at once. A cat left on another level while it is
+away is tame again when the hero comes back, so a starting kitten is never
+lost this way. Attacking it while it is away ends that: it stays angry.
+
+### The jealous foocubus
+
+This applies to a tame amorous demon of the opposite sex to the hero.
+Demons can't be tamed unless the hero is one too, so such a pet usually
+comes from a pet that was polymorphed.
+
+- **Caresses.** Now and then, when it stands next to the hero, it starts the
+  usual seduction: it asks to take off one piece of armor a turn (always
+  asking, unless the hero is deaf), and when the armor is off the hero
+  feels refreshed and gets back some hit points. Saying no, or walking
+  away, only makes it pout. There is no bad outcome and no charge.
+- **Growing attached.** Each caress, and time spent together, deepens the
+  bond. Past a point it turns jealous (`foocubus_bond()`). It stops
+  caressing, and the hero may notice two or three warning signs: a strangely
+  fixed look, something glinting behind its back, or it whispering the
+  hero's name over and over. The pet's description shows nothing of this.
+- **The deadly embrace.** After that it starts a caress that looks the same
+  as the others. One piece of armor comes off each turn; then it holds the
+  hero tight for a turn, and then it stabs the hero through the heart. That
+  kills the hero ("killed by the embrace of a jealous succubus"). If the
+  hero moves away, it is at the hero's side again on its next turn. If the
+  hero leaves the level, it follows from anywhere on the level.
+- **Getting out.** The embrace ends only when the foocubus is put out of
+  action: killed, turned to stone, or polymorphed into something else (it
+  stays a pet in its new form). An amulet of life saving works as usual;
+  then the foocubus dies and the embrace ends.
+- **Backing out.** Saying no to a piece of armor, attacking it without
+  putting it out of action, or putting it to sleep or paralysing it all
+  count as backing out (`foocubus_scorn()`). It turns hostile, follows the
+  hero to other levels from anywhere on the level, and no longer seduces:
+  it only glares. Only a blessed scroll of taming can tame it again, even
+  though it is a demon, and the scroll can still be resisted. It then
+  starts again with a tameness of 1.
