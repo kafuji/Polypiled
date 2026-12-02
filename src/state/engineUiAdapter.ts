@@ -1,4 +1,5 @@
 import type {
+  GameMessageDamage,
   GameOverState,
   Nethack3DEngineUIAdapter,
   NethackConnectionState,
@@ -27,8 +28,12 @@ export function createEngineUiAdapter(): Nethack3DEngineUIAdapter {
     setLoadingVisible(visible: boolean): void {
       useGameStore.getState().setLoadingVisible(visible);
     },
-    setGameMessages(messages: string[], turns?: readonly (number | null)[]): void {
-      useGameStore.getState().setGameMessages(messages, turns);
+    setGameMessages(
+      messages: string[],
+      turns?: readonly (number | null)[],
+      damage?: readonly (GameMessageDamage | null)[],
+    ): void {
+      useGameStore.getState().setGameMessages(messages, turns, damage);
     },
     pushFloatingMessage(message: string): void {
       useGameStore.getState().pushFloatingMessage(message);
@@ -41,9 +46,6 @@ export function createEngineUiAdapter(): Nethack3DEngineUIAdapter {
     },
     setDirectionQuestion(question: string | null): void {
       useGameStore.getState().setDirectionQuestion(question);
-    },
-    setNumberPadModeEnabled(enabled: boolean): void {
-      useGameStore.getState().setNumberPadModeEnabled(enabled);
     },
     setInfoMenu(state: InfoMenuState | null): void {
       useGameStore.getState().setInfoMenu(state);

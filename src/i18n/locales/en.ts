@@ -201,15 +201,6 @@ export const en = {
         description:
           "Ask whether to enter the tutorial when a new game begins. Turn this off to pass `!tutorial` and start regular play immediately.",
       },
-      number_pad: {
-        label: "Movement Keys",
-        description:
-          "Choose whether NetHack movement uses the numeric keypad (`number_pad:1`) or traditional vi keys (`number_pad:0`).",
-        options: {
-          numeric: "Numeric keypad",
-          vi: "vi keys",
-        },
-      },
       autopickup: {
         label: "Autopickup",
         description:
@@ -827,8 +818,6 @@ export const en = {
         "Click a direction, or use left stick/DPAD to preview and release to confirm. Center circle targets self. Use < or > for stairs. Press ESC to cancel.",
       numpad:
         "Click a direction. Center circle targets self. You can also use numpad (1-4,6-9), arrow keys, <, >, or s. Press ESC to cancel.",
-      viKeys:
-        "Click a direction. Center circle targets self. You can also use hjkl/yubn, arrow keys, <, >, or s. Press ESC to cancel.",
       fps: "Look to aim. Left-click or W confirms. S targets self. A/D or right-click cancels.",
     },
     inventoryContextActions: {

@@ -69,7 +69,7 @@ function createMcpServer() {
     'Give role, race, gender and align together to choose the character (e.g. "valkyrie", "dwarf", "female", "lawful"); otherwise it is random. ' +
     'playmode "debug" is wizard mode: it unlocks the debug and reveal tools. ' +
     'Give snapshot (an object from the snapshot tool) or snapshot_file instead to start a copy of a saved point. ' +
-    'Headless games have number_pad off, no tutorial and autopickup off unless options turn it on.',
+    'Headless games have no tutorial and autopickup off unless options turn it on. The core always uses the number pad layout: digits move and a count takes an "n" prefix (keys ["n","2","0","s"] searches 20 times).',
     z.strictObject({
       seed: z.number().int().min(0).max(4294967295).optional(),
       name: z.string().min(1).max(30).optional(),

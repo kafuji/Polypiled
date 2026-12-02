@@ -1471,17 +1471,29 @@ export type CharacterCreationConfig = {
   resumeCategory?: "manual" | "autosave";
 };
 
+/** Damage a game message stands for: dealt by the hero, and taken by the hero. */
+export interface GameMessageDamage {
+  readonly dealt: number;
+  readonly taken: number;
+}
+
 export interface Nethack3DEngineUIAdapter {
   setStatus(status: string): void;
   setConnectionStatus(status: string, state: NethackConnectionState): void;
   setLoadingVisible(visible: boolean): void;
-  /** Newest first; `turns[i]` is the game turn when `messages[i]` arrived. */
-  setGameMessages(messages: string[], turns?: readonly (number | null)[]): void;
+  /**
+   * Newest first; `turns[i]` is the game turn when `messages[i]` arrived and
+   * `damage[i]` the damage it stands for, if any.
+   */
+  setGameMessages(
+    messages: string[],
+    turns?: readonly (number | null)[],
+    damage?: readonly (GameMessageDamage | null)[],
+  ): void;
   pushFloatingMessage(message: string): void;
   setPlayerStats(stats: PlayerStatsSnapshot): void;
   setQuestion(state: QuestionDialogState | null): void;
   setDirectionQuestion(question: string | null): void;
-  setNumberPadModeEnabled(enabled: boolean): void;
   setInfoMenu(state: InfoMenuState | null): void;
   setInventory(state: InventoryDialogState): void;
   setTextInput(state: TextInputRequestState | null): void;

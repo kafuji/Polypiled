@@ -22,16 +22,12 @@ export type MusicDirectorInput = {
   turn: number;
   /** A "danger" severity status is active (stoning, sliming, Weak, ...). */
   dangerCondition: boolean;
-  /** Hero experience level; 0 / non-finite when unknown. */
-  experienceLevel?: number;
   /** Hostile monsters in view (knowledge frames); omitted when unknown. */
   hostiles?: MusicHostiles | null;
 };
 
 export type MusicHostiles = {
   count: number;
-  /** Highest difficulty of what they look like; 0 when the hero cannot tell. */
-  maxDifficulty: number;
   /** Distance to the nearest; null with none in view. */
   nearestDistance: number | null;
 };
@@ -49,8 +45,6 @@ export type MusicDirectorTuning = {
   minDwellMs: number;
   /** A hostile this close (in squares) counts as a fight. */
   hostileCombatDistance: number;
-  /** A hostile at least this much tougher than the hero's level means danger. */
-  dangerDifficultyMargin: number;
 };
 
 export const defaultMusicDirectorTuning: MusicDirectorTuning = {
@@ -60,7 +54,6 @@ export const defaultMusicDirectorTuning: MusicDirectorTuning = {
   combatHoldMs: 2500,
   minDwellMs: 1500,
   hostileCombatDistance: 2,
-  dangerDifficultyMargin: 6,
 };
 
 export class MusicDirector {
@@ -126,19 +119,12 @@ export class MusicDirector {
   }
 
   private resolveTarget(input: MusicDirectorInput): MusicMood {
-    if (this.lowHpLatched || input.dangerCondition || this.isOutmatched(input)) {
+    // Danger is the hero's own plight (low HP, a deadly status), never the
+    // mere sight of a strong monster: that is a fight like any other.
+    if (this.lowHpLatched || input.dangerCondition) {
       return "danger";
     }
     return this.isCombatActive(input) ? "combat" : "calm";
-  }
-
-  /** Something in view is far tougher than the hero. */
-  private isOutmatched(input: MusicDirectorInput): boolean {
-    const hostiles = input.hostiles;
-    const level = input.experienceLevel;
-    if (!hostiles || hostiles.count <= 0 || hostiles.maxDifficulty <= 0) return false;
-    if (typeof level !== "number" || !Number.isFinite(level) || level <= 0) return false;
-    return hostiles.maxDifficulty >= level + this.tuning.dangerDifficultyMargin;
   }
 
   private isCombatActive(input: MusicDirectorInput): boolean {

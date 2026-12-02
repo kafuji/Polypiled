@@ -68,9 +68,6 @@ class Nethack3DEngine implements Nethack3DEngineController {
       playMode: "normal",
       runtimeVersion: "5.0",
     };
-    this.systems.inputCommands.numberPadModeEnabled = this.systems.extendedCommands.resolveStartupNumberPadModeEnabled(
-      this.systems.engineState.characterCreationConfig.initOptions,
-    );
     this.systems.extendedCommands.useNativeExtendedCommandMenu = this.systems.extendedCommands.resolveStartupExtmenuEnabled(
       this.systems.engineState.characterCreationConfig.initOptions,
     );
@@ -108,7 +105,6 @@ class Nethack3DEngine implements Nethack3DEngineController {
       this.initUI();
       void this.connectToRuntime();
     }
-    this.systems.engineState.uiAdapter.setNumberPadModeEnabled(this.systems.inputCommands.numberPadModeEnabled);
     this.systems.engineState.uiAdapter.setRepeatActionVisible(false);
     this.systems.engineState.uiAdapter.setGameOver({ ...this.systems.gameOver.gameOverState });
 
@@ -139,7 +135,6 @@ class Nethack3DEngine implements Nethack3DEngineController {
   public startGame(config: CharacterCreationConfig, options: Nh3dClientOptions): void {
     if (!this.startupOnly || this.systems.engineState.disposed) return;
     this.systems.engineState.characterCreationConfig = config;
-    this.systems.inputCommands.numberPadModeEnabled = this.systems.extendedCommands.resolveStartupNumberPadModeEnabled(config.initOptions);
     this.systems.extendedCommands.useNativeExtendedCommandMenu = this.systems.extendedCommands.resolveStartupExtmenuEnabled(config.initOptions);
     this.applyClientOptions(options);
     this.systems.tilesetAssets.ensureTilesetTextureLoaded(this.systems.engineState.clientOptions);
@@ -147,7 +142,6 @@ class Nethack3DEngine implements Nethack3DEngineController {
     setNativeInputModeFps(this.systems.engineState.playMode === "fps");
     this.systems.webXrPresentation.setStartupMenu(false);
     this.initUI();
-    this.systems.engineState.uiAdapter.setNumberPadModeEnabled(this.systems.inputCommands.numberPadModeEnabled);
     void this.connectToRuntime();
   }
 
@@ -1311,6 +1305,7 @@ class Nethack3DEngine implements Nethack3DEngineController {
       }
       case "text":
         if (this.systems.inputCommands.shouldSkipMobileFpsClickLookPromptMessageEvent(data.text)) {
+          this.systems.engineMessages.skipGameTextMessage();
           break;
         }
         this.systems.playerStatus.captureAutopickupStateFromMessage(data.text);
@@ -1331,11 +1326,16 @@ class Nethack3DEngine implements Nethack3DEngineController {
         this.systems.combatAttribution.captureDamageFromMessage(data.text);
         this.systems.lightField.captureMessage(data.text);
         this.systems.audioHapticsPlatform.backgroundMusic?.notifyGameMessage(data.text);
-        this.systems.engineMessages.addGameMessage(data.text);
+        this.systems.engineMessages.addGameTextMessage(data.text);
+        break;
+
+      case "message_damage":
+        this.systems.engineMessages.addDamageToLatestGameText(data.kind, data.amount);
         break;
 
       case "raw_print":
         if (this.systems.inputCommands.shouldSkipMobileFpsClickLookPromptMessageEvent(data.text)) {
+          this.systems.engineMessages.skipGameTextMessage();
           break;
         }
         this.systems.playerStatus.captureAutopickupStateFromMessage(data.text);
@@ -1356,7 +1356,7 @@ class Nethack3DEngine implements Nethack3DEngineController {
         this.systems.combatAttribution.captureDamageFromMessage(data.text);
         this.systems.lightField.captureMessage(data.text);
         this.systems.audioHapticsPlatform.backgroundMusic?.notifyGameMessage(data.text);
-        this.systems.engineMessages.addGameMessage(data.text);
+        this.systems.engineMessages.addGameTextMessage(data.text);
         break;
 
       case "menu_item":
@@ -1382,9 +1382,6 @@ class Nethack3DEngine implements Nethack3DEngineController {
         }
         // Special handling for direction questions - show UI and pause movement
         this.systems.directionPrompts.showDirectionQuestion(data.text);
-        break;
-      case "number_pad_mode":
-        this.systems.inputCommands.setNumberPadModeEnabled(Boolean(data.enabled));
         break;
 
       case "question":

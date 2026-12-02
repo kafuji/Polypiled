@@ -143,7 +143,7 @@ This is a living steering doc. Update it whenever architecture, file ownership, 
 
 - Common map events: `map_glyph`, `map_glyph_batch`, `player_position`, `map_cursor`, `tile_not_found`, `area_refresh_complete`, `clear_scene`.
 - Common UI events: `text`, `raw_print`, `question`, `direction_question`, `position_request`, `name_request`, `text_request`, `inventory_update`, `info_menu`, `extended_commands`.
-- Common state events: `position_input_state`, `position_cursor`, `number_pad_mode`, `status_update`, `runtime_globals_snapshot`, `runtime_object_tile_map`, `damage_event`, `game_over_complete`, `inventory_updated_signal`.
+- Common state events: `position_input_state`, `position_cursor`, `status_update`, `runtime_globals_snapshot`, `runtime_object_tile_map`, `damage_event`, `game_over_complete`, `inventory_updated_signal`.
 - Entity/item events include `monster_attack`, `monster_killed`, `confirmed_boulder_push`, `under_player_item_glyph`, and `under_player_item_glyph_cleared`.
 - Worker envelope `runtime_ready` is consumed by `WorkerRuntimeBridge`; engine runtime events include `runtime_error` and `runtime_terminated`.
 

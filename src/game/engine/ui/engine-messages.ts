@@ -4,6 +4,7 @@ import type { CombatAttribution } from "../world/combat-attribution";
 import type { DirectionPrompts } from "./direction-prompts";
 import type { EngineState } from "../runtime/engine-state";
 import type { EntityBillboards } from "../rendering/entity-billboards";
+import type { GameMessageDamage } from "../../ui-types";
 import type { ExtendedCommands } from "./extended-commands";
 import type { LevelTerrainCache } from "../world/level-terrain-cache";
 import type { PlayerStatus } from "./player-status";
@@ -81,6 +82,10 @@ export class EngineMessages {
   gameMessages: string[] = [];
   /** Game turn when each entry of `gameMessages` arrived (same order). */
   gameMessageTurns: (number | null)[] = [];
+  /** Damage each entry of `gameMessages` stands for (same order). */
+  gameMessageDamage: (GameMessageDamage | null)[] = [];
+  /** Where the newest game message (message window or raw print) sits in the log, if it is there. */
+  private latestGameTextIndex: number | null = null;
 
   isLoggingEnabled(): boolean {
     return isLoggingEnabled();
@@ -100,13 +105,45 @@ export class EngineMessages {
     this.addMessage(message, this.currentTurn());
   }
 
+  /** A message of the game's (message window or raw print): the lines damage numbers go on. */
+  addGameTextMessage(message: string): void {
+    this.latestGameTextIndex = this.addMessage(message, this.currentTurn()) ? 0 : null;
+  }
+
+  /** A message of the game's that the log leaves out. */
+  skipGameTextMessage(): void {
+    this.latestGameTextIndex = null;
+  }
+
+  /** The newest game message stands for `amount` more damage dealt or taken. */
+  addDamageToLatestGameText(kind: unknown, amount: unknown): void {
+    const index = this.latestGameTextIndex;
+    if (
+      index === null ||
+      index >= this.gameMessages.length ||
+      (kind !== "dealt" && kind !== "taken") ||
+      typeof amount !== "number" ||
+      !Number.isFinite(amount) ||
+      amount <= 0
+    ) {
+      return;
+    }
+    const previous = this.gameMessageDamage[index] ?? { dealt: 0, taken: 0 };
+    this.gameMessageDamage[index] = {
+      ...previous,
+      [kind]: previous[kind] + Math.trunc(amount),
+    };
+    this.publishGameMessages();
+  }
+
   /** A client/system notice (mode switches, errors); its turn column stays blank. */
   addSystemMessage(message: string): void {
     this.addMessage(message, null);
   }
 
-  private addMessage(message: string, turn: number | null): void {
-    if (!message || message.trim() === "") return;
+  /** Whether the message went into the log. */
+  private addMessage(message: string, turn: number | null): boolean {
+    if (!message || message.trim() === "") return false;
     const suppressMissedAttackSound =
       this.dependencies.combatAttribution.consumeFpsHeldWeaponMissedAttackMessageSoundSuppression(message);
     this.dependencies.audioHapticsPlatform.messageSoundHooks.playMessageLogSoundEffects(message, {
@@ -115,19 +152,25 @@ export class EngineMessages {
 
     this.gameMessages.unshift(message);
     this.gameMessageTurns.unshift(turn);
+    this.gameMessageDamage.unshift(null);
+    if (this.latestGameTextIndex !== null) this.latestGameTextIndex += 1;
     if (this.gameMessages.length > 100) {
       this.gameMessages.pop();
       this.gameMessageTurns.pop();
+      this.gameMessageDamage.pop();
     }
 
     this.publishGameMessages();
 
     this.dependencies.promptDialogs.showFloatingGameMessage(message);
+    return true;
   }
 
   clearGameMessages(): void {
     this.gameMessages = [];
     this.gameMessageTurns = [];
+    this.gameMessageDamage = [];
+    this.latestGameTextIndex = null;
     this.publishGameMessages();
   }
 
@@ -135,6 +178,7 @@ export class EngineMessages {
     this.dependencies.engineState.uiAdapter.setGameMessages(
       [...this.gameMessages],
       [...this.gameMessageTurns],
+      [...this.gameMessageDamage],
     );
   }
 

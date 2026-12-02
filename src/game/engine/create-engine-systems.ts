@@ -289,8 +289,6 @@ export function createEngineSystems(coordinator: EngineCoordinator): EngineSyste
     get combatAttribution() { return combatAttribution; },
     get damageNumbers() { return damageNumbers; },
     get engineState() { return engineState; },
-    get extendedCommands() { return extendedCommands; },
-    get inputCommands() { return inputCommands; },
     get levelTerrainCache() { return levelTerrainCache; },
     get playerMovement() { return playerMovement; },
     get terminalRendering() { return terminalRendering; },

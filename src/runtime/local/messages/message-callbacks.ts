@@ -74,6 +74,8 @@ export interface RuntimeMessagesDependencies {
 /** Text and raw-print callbacks, message history and game-over text routing. */
 export class RuntimeMessages {
   declare gameMessages: any[];
+  /** The newest game message (message window or raw print) went to the log. */
+  latestMessageShown = false;
 
   constructor(private readonly deps: RuntimeMessagesDependencies) {
     this.gameMessages = [];
@@ -84,9 +86,11 @@ export class RuntimeMessages {
     this.deps.coordinator.logRoutine(`💬 TEXT [Win ${win}]: "${textStr}"`);
     this.deps.windowText.appendWindowTextBuffer(win, textStr);
     if (this.deps.windows.isMessageWindow(win)) {
+      this.latestMessageShown = false;
       this.deps.positionInput.activateTargetPositionInputFromPrompt(textStr);
       this.deps.promptContext.rememberPromptContextMessage(textStr, "message_window");
       if (this.deps.contextualLook.isContextualInfoQuiet() && !this.deps.gameOver.gameOverSequenceActive) return 0;
+      this.latestMessageShown = !this.deps.windowText.shouldCaptureWindowTextForDialog(win);
     }
 
     if (!this.deps.windowText.shouldCaptureWindowTextForDialog(win)) {
@@ -108,6 +112,20 @@ export class RuntimeMessages {
         });
       }
     }
+    return 0;
+  }
+
+  // Polypiled: the damage the newest message stands for (winshim.c
+  // nh3d_tag_message_damage()): kind 1 = dealt by the hero, 2 = taken.
+  // A message the log never showed takes nothing.
+  handleShimMessageDamage(args) {
+    const [rawKind, rawAmount] = args as number[];
+    const kind = rawKind === 1 ? "dealt" : rawKind === 2 ? "taken" : null;
+    const amount = Number.isFinite(rawAmount) ? Math.trunc(rawAmount) : 0;
+    if (!kind || amount <= 0 || !this.latestMessageShown || !this.deps.coordinator.eventHandler) {
+      return 0;
+    }
+    this.deps.coordinator.emit({ type: "message_damage", kind, amount });
     return 0;
   }
 
@@ -172,6 +190,7 @@ export class RuntimeMessages {
     }
 
     // Send raw print messages to the UI log
+    this.latestMessageShown = Boolean(normalizedRawText && !suppressContextualInfo);
     if (
       this.deps.coordinator.eventHandler &&
       normalizedRawText &&
@@ -187,6 +206,7 @@ export class RuntimeMessages {
 
   handleShimRawPrintBold(args) {
     const [rawBoldText] = args;
+    this.latestMessageShown = false; // not a message of the game's (pline)
     this.deps.coordinator.logRoutine(`RAW PRINT BOLD: "${rawBoldText}"`);
     const normalizedRawBoldText =
       this.deps.promptContext.normalizePromptContextMessage(rawBoldText);

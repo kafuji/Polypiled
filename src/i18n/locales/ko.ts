@@ -199,15 +199,6 @@ export const ko = {
         description:
           "새 게임을 시작할 때 튜토리얼 진행 여부를 묻습니다. 끄면 `!tutorial`을 적용하여 일반 플레이를 즉시 시작합니다.",
       },
-      number_pad: {
-        label: "이동 키",
-        description:
-          "NetHack 이동에 숫자 키패드(`number_pad:1`)를 사용할지, 전통적인 vi 키(`number_pad:0`)를 사용할지 선택합니다.",
-        options: {
-          numeric: "숫자 키패드",
-          vi: "vi 키",
-        },
-      },
       autopickup: {
         label: "자동 줍기",
         description:
@@ -890,8 +881,6 @@ export const ko = {
         "방향을 클릭하거나 왼쪽 스틱/방향 패드로 미리 본 뒤 놓아서 확정하세요. 가운데 원은 자신을 대상으로 합니다. 계단은 < 또는 > 를 사용하세요. 취소하려면 ESC를 누르세요.",
       numpad:
         "방향을 클릭하세요. 가운데 원은 자신을 대상으로 합니다. 숫자패드(1-4,6-9), 방향키, <, > 또는 s도 사용할 수 있습니다. 취소하려면 ESC를 누르세요.",
-      viKeys:
-        "방향을 클릭하세요. 가운데 원은 자신을 대상으로 합니다. hjkl/yubn, 방향키, <, > 또는 s도 사용할 수 있습니다. 취소하려면 ESC를 누르세요.",
       fps: "시선을 돌려 조준하세요. 왼쪽 클릭 또는 W로 확정합니다. S는 자신을 대상으로 합니다. A/D 또는 오른쪽 클릭은 취소입니다.",
     },
     inventoryContextActions: {

@@ -2,8 +2,6 @@
 // Legacy dynamic WASM integration; dependency membership is checked by assembly.
 
 import type { RuntimeMapCallbacks } from "../world/map-callbacks";
-import type { RuntimeMenuSelection } from "../menus/selection";
-import type { RuntimeQuestionInput } from "./questions";
 import type { RuntimeCoordinator } from "../runtime-coordinator";
 
 export interface RuntimeKeyboardInputDependencies {
@@ -16,24 +14,15 @@ export interface RuntimeKeyboardInputDependencies {
     RuntimeMapCallbacks,
     "playerPosition"
   >;
-  readonly menuSelection: Pick<
-    RuntimeMenuSelection,
-    "normalizeQuestionText"
-  >;
-  readonly questionInput: Pick<
-    RuntimeQuestionInput,
-    "lastQuestionText"
-  >;
 }
 
-/** Key encoding, numeric keypad mode and movement-target resolution. */
+/** Key encoding (the core always uses the number pad layout) and
+ * movement-target resolution. */
 export class RuntimeKeyboardInput {
-  declare numberPadModeEnabled: boolean;
   declare metaInputPrefix: string;
   declare ctrlInputPrefix: string;
 
   constructor(private readonly deps: RuntimeKeyboardInputDependencies) {
-    this.numberPadModeEnabled = true;
     this.metaInputPrefix = "__META__:";
     this.ctrlInputPrefix = "__CTRL__:";
   }
@@ -59,33 +48,33 @@ export class RuntimeKeyboardInput {
       return ".".charCodeAt(0);
     }
 
-    // Translate directional keys based on number_pad mode.
+    // Directional keys become the core's number pad digits.
     if (key === "ArrowLeft")
-      return (this.numberPadModeEnabled ? "4" : "h").charCodeAt(0);
+      return "4".charCodeAt(0);
     if (key === "ArrowRight")
-      return (this.numberPadModeEnabled ? "6" : "l").charCodeAt(0);
+      return "6".charCodeAt(0);
     if (key === "ArrowUp")
-      return (this.numberPadModeEnabled ? "8" : "k").charCodeAt(0);
+      return "8".charCodeAt(0);
     if (key === "ArrowDown")
-      return (this.numberPadModeEnabled ? "2" : "j").charCodeAt(0);
+      return "2".charCodeAt(0);
     if (key === "Numpad1")
-      return (this.numberPadModeEnabled ? "1" : "b").charCodeAt(0);
+      return "1".charCodeAt(0);
     if (key === "Numpad2")
-      return (this.numberPadModeEnabled ? "2" : "j").charCodeAt(0);
+      return "2".charCodeAt(0);
     if (key === "Numpad3")
-      return (this.numberPadModeEnabled ? "3" : "n").charCodeAt(0);
+      return "3".charCodeAt(0);
     if (key === "Numpad4")
-      return (this.numberPadModeEnabled ? "4" : "h").charCodeAt(0);
+      return "4".charCodeAt(0);
     if (key === "Numpad5")
-      return (this.numberPadModeEnabled ? "5" : ".").charCodeAt(0);
+      return "5".charCodeAt(0);
     if (key === "Numpad6")
-      return (this.numberPadModeEnabled ? "6" : "l").charCodeAt(0);
+      return "6".charCodeAt(0);
     if (key === "Numpad7")
-      return (this.numberPadModeEnabled ? "7" : "y").charCodeAt(0);
+      return "7".charCodeAt(0);
     if (key === "Numpad8")
-      return (this.numberPadModeEnabled ? "8" : "k").charCodeAt(0);
+      return "8".charCodeAt(0);
     if (key === "Numpad9")
-      return (this.numberPadModeEnabled ? "9" : "u").charCodeAt(0);
+      return "9".charCodeAt(0);
     if (key === "Enter") return 13;
     if (key === "Escape") return 27;
     if (key.length > 0) return key.charCodeAt(0);
@@ -114,38 +103,7 @@ export class RuntimeKeyboardInput {
     }
 
     if (input.length === 1) {
-      const isViDirectionKey = /^[hjklyubn]$/i.test(input);
-      if (isViDirectionKey && this.numberPadModeEnabled) {
-        return false;
-      }
-
-      return (
-        input === "h" ||
-        input === "j" ||
-        input === "k" ||
-        input === "l" ||
-        input === "y" ||
-        input === "u" ||
-        input === "b" ||
-        input === "n" ||
-        input === "H" ||
-        input === "J" ||
-        input === "K" ||
-        input === "L" ||
-        input === "Y" ||
-        input === "U" ||
-        input === "B" ||
-        input === "N" ||
-        (this.numberPadModeEnabled &&
-          (input === "1" ||
-            input === "2" ||
-            input === "3" ||
-            input === "4" ||
-            input === "6" ||
-            input === "7" ||
-            input === "8" ||
-            input === "9"))
-      );
+      return /^[1-46-9]$/.test(input);
     }
 
     return (
@@ -249,44 +207,8 @@ export class RuntimeKeyboardInput {
     };
   }
 
-  isNumberPadModeQuestion(question) {
-    const normalized = this.deps.menuSelection.normalizeQuestionText(question);
-    if (!normalized) {
-      return false;
-    }
-    return normalized.startsWith("select number_pad mode");
-  }
-
-  updateNumberPadModeFromInput(input) {
-    if (!this.isNumberPadModeQuestion(this.deps.questionInput.lastQuestionText)) {
-      return;
-    }
-    const normalized =
-      typeof input === "string" && input.startsWith("Numpad")
-        ? input.slice("Numpad".length)
-        : input;
-    if (normalized === "0") {
-      this.numberPadModeEnabled = false;
-      return;
-    }
-    if (normalized === "1" || normalized === "2") {
-      this.numberPadModeEnabled = true;
-    }
-  }
-
-  handleShimNumberPad(args) {
-    const [numberPadMode] = args;
-    this.numberPadModeEnabled = Number(numberPadMode) !== 0;
-    console.log(
-      `Number pad mode callback: ${numberPadMode} (enabled=${this.numberPadModeEnabled})`,
-    );
-    if (this.deps.coordinator.eventHandler) {
-      this.deps.coordinator.emit({
-        type: "number_pad_mode",
-        enabled: this.numberPadModeEnabled,
-        mode: numberPadMode,
-      });
-    }
+  /** The core no longer changes its key layout; nothing to follow. */
+  handleShimNumberPad() {
     return 0;
   }
 }

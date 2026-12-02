@@ -47,7 +47,7 @@ function knowledge(region: MusicRegion, overrides: Partial<BackgroundMusicKnowle
     region,
     heroAttacks: 0,
     foeAttacks: 0,
-    hostiles: { count: 0, maxDifficulty: 0, nearestDistance: null },
+    hostiles: { count: 0, nearestDistance: null },
     wizardInView: false,
     ...overrides,
   };
@@ -79,15 +79,15 @@ describe("BackgroundMusic", () => {
     music.dispose();
   });
 
-  it("goes combat when a hostile is close, danger when one outmatches the hero", () => {
+  it("goes combat when a hostile is close, and never goes danger for hostiles in view alone", () => {
     const player = new FakePlayer();
     const music = new BackgroundMusic(() => player, () => 0);
     music.setSettings(on);
-    music.notifyPlayerStats({ hp: 10, maxHp: 10, time: 1, level: 3 }, false);
-    music.notifyKnowledge(knowledge("dungeon", { hostiles: { count: 1, maxDifficulty: 2, nearestDistance: 1 } }));
+    music.notifyPlayerStats({ hp: 10, maxHp: 10, time: 1 }, false);
+    music.notifyKnowledge(knowledge("dungeon", { hostiles: { count: 1, nearestDistance: 1 } }));
     expect(player.moods[player.moods.length - 1]).toBe("combat");
-    music.notifyKnowledge(knowledge("dungeon", { hostiles: { count: 2, maxDifficulty: 12, nearestDistance: 6 } }));
-    expect(player.moods[player.moods.length - 1]).toBe("danger");
+    music.notifyKnowledge(knowledge("dungeon", { hostiles: { count: 2, nearestDistance: 6 } }));
+    expect(player.moods[player.moods.length - 1]).not.toBe("danger");
     music.dispose();
   });
 

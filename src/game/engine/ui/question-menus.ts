@@ -37,7 +37,6 @@ export interface QuestionMenusDependencies {
     | "menuSelectionInputPrefix"
     | "sendInput"
     | "sendInputSequence"
-    | "updateNumberPadModeFromChoice"
   >;
   readonly menuPreviews: Pick<
     MenuPreviews,
@@ -179,16 +178,6 @@ export class QuestionMenus {
       normalized.includes("shall i pick character") ||
       normalized.includes("shall i pick a character")
     );
-  }
-
-  isNumberPadModeQuestion(questionText: string): boolean {
-    const normalized = String(questionText || "")
-      .trim()
-      .toLowerCase();
-    if (!normalized) {
-      return false;
-    }
-    return normalized.startsWith("select number_pad mode");
   }
 
   isFountainDrinkQuestion(questionText: string): boolean {
@@ -461,7 +450,6 @@ export class QuestionMenus {
     if (answer === null) {
       return false;
     }
-    this.dependencies.inputCommands.updateNumberPadModeFromChoice(answer);
     this.dependencies.audioHapticsPlatform.maybePlayDrinkSoundForQuestionAnswer(answer);
     this.sendInputWithPendingQuestionCount(answer);
     this.hideQuestion();
@@ -1684,8 +1672,6 @@ export class QuestionMenus {
       this.trySubmitSimpleQuestionAnswer(resolvedChoice);
       return;
     }
-    this.dependencies.inputCommands.updateNumberPadModeFromChoice(resolvedChoice);
-
     if (this.activeQuestionIsPickupDialog) {
       this.togglePickupSelection(resolvedChoice, true);
       return;

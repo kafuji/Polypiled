@@ -211,6 +211,9 @@ moveloop_core(void)
                 terrain_effects();
                 gp.pending_terrain_effects = no_terrain_effects;
             }
+#ifdef SHIM_GRAPHICS
+            nh3d_message_damage_hero_done(); /* Polypiled */
+#endif
             do {
                 monscanmove = movemon();
                 if (u.umovement >= NORMAL_SPEED)
@@ -593,6 +596,9 @@ maybe_do_tutorial(void)
 void
 moveloop(boolean resuming)
 {
+#ifdef SHIM_GRAPHICS
+    nh3d_message_damage_reset(); /* Polypiled: nothing carries over */
+#endif
     moveloop_preamble(resuming);
 
     if (!resuming)

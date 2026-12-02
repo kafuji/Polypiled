@@ -313,6 +313,11 @@ Some core changes serve Polypiled's own interface.
 - **Inventory screen.** It can drop several objects in one action, ready an
   object as the alternate weapon, and sort, giving the letters out again in
   the new order. (`win/shim/nh3d_knowledge.c`)
+- **One key layout.** The core always uses the number pad layout: digits
+  move, `n` prefixes a count, and `h`, `j`, `k`, `l` and `u` are help, jump,
+  kick, loot and untrap. The `number_pad` option is accepted but ignored and
+  is not offered in the `O` menu, so the interface never has to follow a
+  mode. (`initoptions_finish()` and `optfn_number_pad()` in `options.c`)
 
 ## Overeating
 
