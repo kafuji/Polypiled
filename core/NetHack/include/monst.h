@@ -172,7 +172,9 @@ struct monst {
     Bitfield(mspotted, 1);  /* mon is currently seen by hero */
     Bitfield(mwandexp, 1);  /* mon has experience with wands */
     Bitfield(mgenmklev, 1); /* made by the level generation */
-    /* 5 spare bits */
+    Bitfield(mpetvictim, 1); /* Polypiled: set on by a pet at the hero's
+                              * bidding; its death is on the hero */
+    /* 4 spare bits */
 
     unsigned long mstrategy; /* for monsters with mflag3: current strategy */
 #ifdef NHSTDC

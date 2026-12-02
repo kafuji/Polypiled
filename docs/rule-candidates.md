@@ -151,4 +151,5 @@ One line each, grouped by theme; `rule-changes.md` has the details.
 - Dogs, cats and horses met at random are 80% peaceful, 15% hostile and 5%
   already tame.
 - Pets leave shopkeepers, watchmen and other peaceful monsters alone unless
-  ordered through #chat to attack anyone.
+  ordered through #chat to attack anyone; then the hero answers for the
+  attack and any kill as if the hero had done it.

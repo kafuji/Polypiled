@@ -1839,6 +1839,7 @@ extern void monkilled(struct monst *, const char *, int) NONNULLARG1;
 extern void set_ustuck(struct monst *);
 extern void unstuck(struct monst *) NONNULLARG1;
 extern void killed(struct monst *) NONNULLARG1;
+extern void pet_kill_blame(struct monst *, struct permonst *) NONNULLPTRS;
 extern void xkilled(struct monst *, int) NONNULLARG1;
 extern void mon_to_stone(struct monst *) NONNULLARG1;
 extern void m_into_limbo(struct monst *) NONNULLARG1;
