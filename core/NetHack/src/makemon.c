@@ -1158,7 +1158,8 @@ makemon(
             byyou = u_at(x, y),
             allow_minvent = ((mmflags & NO_MINVENT) == 0),
             countbirth = ((mmflags & MM_NOCOUNTBIRTH) == 0),
-            allowtail = ((mmflags & MM_NOTAIL) == 0);
+            allowtail = ((mmflags & MM_NOTAIL) == 0),
+            born_tame = FALSE;
     mmflags_nht gpflags = (((mmflags & MM_IGNOREWATER) ? MM_IGNOREWATER : 0)
                            | GP_CHECKSCARY | GP_AVOID_MONPOS);
 
@@ -1299,6 +1300,14 @@ makemon(
     mtmp->mgenmklev = gi.in_mklev;
     mtmp->seen_resistance = M_SEEN_NOTHING;
     mtmp->mpeaceful = (mmflags & MM_ANGRY) ? FALSE : peace_minded(ptr);
+    /* Polypiled: a dog, cat or horse that turns up at random is seldom
+       hostile: 80% peaceful, 15% hostile, 5% already tame */
+    if (anymon && is_domestic(ptr) && !(mmflags & (MM_ANGRY | MM_EDOG))) {
+        int roll = rn2(100);
+
+        mtmp->mpeaceful = (roll >= 15);
+        born_tame = (roll >= 95);
+    }
     if ((mmflags & MM_MINVIS) != 0) /* for ^G */
         mon_set_minvis(mtmp, FALSE); /* call after place_monster() */
 
@@ -1470,6 +1479,8 @@ makemon(
 
     if (allow_minvent && gm.migrating_objs)
         deliver_obj_to_mon(mtmp, 1, DF_NONE); /* in case of waiting items */
+    if (born_tame) /* Polypiled: see above */
+        (void) tamedog(mtmp, (struct obj *) 0, FALSE);
 
     if (!gi.in_mklev) {
         newsym(mtmp->mx, mtmp->my); /* make sure the mon shows up */
