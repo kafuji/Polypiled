@@ -659,6 +659,15 @@ time to feed it.
 Abuse still works as in vanilla: a pet the hero keeps hurting can still
 turn on the hero.
 
+### Dogs, cats and horses met in the dungeon
+
+A dog, cat or horse (any domestic animal) that the game picks at random,
+when a level is made or a monster turns up later, is peaceful 80% of the
+time, hostile 15% of the time and already tame 5% of the time (`makemon()`
+in `makemon.c`). In vanilla it is peaceful only by the usual alignment
+chances. The starting pet, figurines, monsters placed by special levels and
+ones made by name in debug mode are not affected.
+
 ### Cats go off on their own
 
 A tame cat (domestic `f`) that is not on a leash now and then wanders off on

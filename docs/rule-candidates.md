@@ -148,3 +148,5 @@ One line each, grouped by theme; `rule-changes.md` has the details.
   horses forget slowly and other pets more slowly than in vanilla; cats go
   off on their own for a while; a tame foocubus that grows too attached
   tries to kill the hero, and only putting it out of action stops it.
+- Dogs, cats and horses met at random are 80% peaceful, 15% hostile and 5%
+  already tame.
