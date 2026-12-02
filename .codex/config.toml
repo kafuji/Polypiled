@@ -1,0 +1,3 @@
+[mcp_servers.polypiled]
+command = "node"
+args = ["scripts/mcp/headless-server.mjs"]
