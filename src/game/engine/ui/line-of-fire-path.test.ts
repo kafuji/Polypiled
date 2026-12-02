@@ -26,7 +26,7 @@ describe("traceLineOfFire", () => {
   it("does not flag a hostile reached first", () => {
     const trace = traceLineOfFire(2, 3, 1, 0, "throw", room({ "4,3": false, "6,3": true }));
     expect(trace.endangersFriend).toBe(false);
-    expect(trace.steps.at(-1)).toMatchObject({ x: 4, hostile: true });
+    expect(trace.steps[trace.steps.length - 1]).toMatchObject({ x: 4, hostile: true });
   });
 
   it("rays bounce straight back off a wall and can hit the hero", () => {
