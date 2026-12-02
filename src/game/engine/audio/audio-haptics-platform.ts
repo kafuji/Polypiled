@@ -1,3 +1,6 @@
+import { KnowledgeTerrain } from "../../../runtime/knowledge";
+import { playGroundStep, type GroundKind } from "../../../plus/audio/procedural-ambience";
+import type { PlayerKnowledge } from "../world/player-knowledge";
 import { Capacitor } from "@capacitor/core";
 import { Haptics } from "@capacitor/haptics";
 import { WebHaptics } from "web-haptics";
@@ -46,6 +49,8 @@ export interface AudioHapticsPlatformDependencies {
     PlayerMovement,
     "playerPos"
   >;
+  /** Polypiled: the ground under the hero, for footsteps by ground. */
+  readonly playerKnowledge?: Pick<PlayerKnowledge, "available" | "terrain" | "level">;
   readonly positionSelection: Pick<
     PositionSelection,
     "positionInputModeActive"
@@ -717,7 +722,47 @@ export class AudioHapticsPlatform {
     ) {
       return;
     }
+    // Polypiled: footsteps by ground (4-a).
+    const ground = this.dependencies.engineState.clientOptions.hudFootsteps ? this.groundAt(toX, toY) : null;
+    if (ground) {
+      this.messageSoundHooks.withRunningAudioContext((context) => playGroundStep(context, ground, 0.32));
+      return;
+    }
     this.messageSoundHooks.playPlayerFootstepSound();
+  }
+
+  private groundAt(x: number, y: number): GroundKind | null {
+    const knowledge = this.dependencies.playerKnowledge;
+    if (!knowledge?.available) return null;
+    const terrain = knowledge.terrain(x, y);
+    switch (terrain) {
+      case KnowledgeTerrain.room:
+      case KnowledgeTerrain.stairs:
+      case KnowledgeTerrain.ladder:
+      case KnowledgeTerrain.altar:
+      case KnowledgeTerrain.throne:
+      case KnowledgeTerrain.fountain:
+      case KnowledgeTerrain.sink:
+        return knowledge.level?.mines ? "dirt" : "stone";
+      case KnowledgeTerrain.corridor:
+        return "gravel";
+      case KnowledgeTerrain.grave:
+        return "dirt";
+      case KnowledgeTerrain.door:
+      case KnowledgeTerrain.drawbridgeDown:
+        return "wood";
+      case KnowledgeTerrain.pool:
+      case KnowledgeTerrain.moat:
+      case KnowledgeTerrain.water:
+        return "water";
+      case KnowledgeTerrain.ice:
+        return "ice";
+      case KnowledgeTerrain.air:
+      case KnowledgeTerrain.cloud:
+        return "soft";
+      default:
+        return null;
+    }
   }
 }
 

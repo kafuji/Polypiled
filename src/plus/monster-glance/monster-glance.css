@@ -45,3 +45,22 @@
 .nh3d-monster-glance-row.is-nearly-dead .nh3d-monster-glance-health {
   color: #ff6b6b;
 }
+
+/* Polypiled: traits and the hit preview */
+.nh3d-monster-glance-row.is-traits {
+  display: flex;
+  gap: 8px;
+  font-size: 0.9em;
+}
+.nh3d-monster-glance-trait.is-flee { color: #9fd8ff; }
+.nh3d-monster-glance-trait.is-fast { color: #ffb36b; }
+.nh3d-monster-glance-row.is-hit {
+  display: flex;
+  gap: 10px;
+  font-size: 0.9em;
+  color: #ffe9a8;
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  margin-top: 2px;
+  padding-top: 2px;
+}
+.nh3d-monster-glance-damage { opacity: 0.85; }

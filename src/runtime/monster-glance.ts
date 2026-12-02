@@ -15,6 +15,15 @@ export interface GlancedMonster {
   readonly health: MonsterHealth;
   readonly tame: boolean;
   readonly peaceful: boolean;
+  /** Polypiled: seen running away. */
+  readonly flee: boolean;
+  /** Polypiled: its kind moves faster than the hero. */
+  readonly fast: boolean;
+  /**
+   * Polypiled: for a monster in melee reach, the chance (percent) a blow
+   * lands and the damage range, from what the hero knows only.
+   */
+  readonly hit?: { readonly chance: number; readonly min: number; readonly max: number };
 }
 
 const healths: readonly MonsterHealth[] = ["uninjured", "wounded", "badly wounded", "nearly dead"];
@@ -42,6 +51,11 @@ export function parseMonsterGlance(raw: unknown): GlancedMonster[] | null {
       health: item.health as MonsterHealth,
       tame: item.tame === true,
       peaceful: item.peaceful === true,
+      flee: item.flee === true,
+      fast: item.fast === true,
+      ...(isInt(item.hit) && isInt(item.dmin) && isInt(item.dmax)
+        ? { hit: { chance: item.hit, min: item.dmin, max: item.dmax } }
+        : {}),
     });
   }
   return monsters;

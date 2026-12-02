@@ -107,6 +107,28 @@ export class MessageSoundHooks {
     void this.playSoundEffect("player-walk");
   }
 
+  /**
+   * Polypiled: run a procedural sound on the gameplay audio context, when
+   * sound is on and the context can play (resuming it if needed).
+   */
+  public withRunningAudioContext(play: (context: AudioContext) => void): void {
+    const context = this.ensureAudioContext();
+    if (!context || this.disposed || !this.isSoundEnabled()) return;
+    const run = () => {
+      if (this.disposed || !this.isSoundEnabled() || context.state !== "running") return;
+      try {
+        play(context);
+      } catch (error) {
+        console.warn("Unable to play a procedural sound.", error);
+      }
+    };
+    if (context.state === "running") {
+      run();
+      return;
+    }
+    void this.resumeAudioContextIfNeeded().then(run);
+  }
+
   public playDrinkSound(): void {
     void this.playSoundEffect("drink");
   }

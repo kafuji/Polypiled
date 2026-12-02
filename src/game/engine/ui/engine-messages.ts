@@ -14,6 +14,7 @@ import type { QuestionMenus } from "./question-menus";
 import type { TileRendering } from "../rendering/tile-rendering";
 import type { TileUpdates } from "../world/tile-updates";
 import type { WorldClassification } from "../world/world-classification";
+import { emitHudDamage, emitHudMessage } from "../../../plus/hud/hud-bus";
 
 export interface EngineMessagesDependencies {
   readonly audioHapticsPlatform: Pick<
@@ -102,12 +103,13 @@ export class EngineMessages {
 
   /** A message from the game itself; it is stamped with the current turn. */
   addGameMessage(message: string): void {
-    this.addMessage(message, this.currentTurn());
+    if (this.addMessage(message, this.currentTurn())) emitHudMessage(message);
   }
 
   /** A message of the game's (message window or raw print): the lines damage numbers go on. */
   addGameTextMessage(message: string): void {
     this.latestGameTextIndex = this.addMessage(message, this.currentTurn()) ? 0 : null;
+    if (this.latestGameTextIndex === 0) emitHudMessage(message);
   }
 
   /** A message of the game's that the log leaves out. */
@@ -134,6 +136,7 @@ export class EngineMessages {
       [kind]: previous[kind] + Math.trunc(amount),
     };
     this.publishGameMessages();
+    emitHudDamage(kind, Math.trunc(amount));
   }
 
   /** A client/system notice (mode switches, errors); its turn column stays blank. */

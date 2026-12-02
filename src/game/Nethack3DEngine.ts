@@ -6,6 +6,8 @@ import { gameFrameTime } from "./engine/rendering/frame-time";
 import { WebHaptics } from "web-haptics";
 import { WorkerRuntimeBridge } from "../runtime";
 import { markPortraitAcknowledged, portraitSnapshot, releaseAcknowledgedPortrait, setPortrait } from "../plus/portrait-dialog/store";
+import { isFrameHeld, useHudStore } from "../plus/hud/hud-bus";
+import { recordAtlasFrame, resetAtlas } from "../plus/hud/level-atlas";
 import { resetMonsterGlance, setGlancePointer, setGlancedMonsters, setGlancedSquares } from "../plus/monster-glance/store";
 import type { RuntimeEvent } from "../runtime";
 import { FmodRuntime } from "../audio";
@@ -959,6 +961,19 @@ class Nethack3DEngine implements Nethack3DEngineController {
       case "knowledge_frame":
         if (data.frame) {
           this.systems.playerKnowledge.apply(data.frame);
+          useHudStore.getState().setKnowledge({
+            turn: data.frame.turn,
+            heroX: data.frame.hero.x,
+            heroY: data.frame.hero.y,
+            level: data.frame.level,
+            monsters: data.frame.monsters,
+          });
+          const knowledge = this.systems.playerKnowledge;
+          if (knowledge.available) {
+            recordAtlasFrame(data.frame.level, data.frame.turn, data.frame.hero.x, data.frame.hero.y, (x, y) =>
+              knowledge.terrain(x, y),
+            );
+          }
           this.systems.audioHapticsPlatform.notifyBackgroundMusicKnowledge(data.frame);
         }
         break;
@@ -1668,6 +1683,8 @@ class Nethack3DEngine implements Nethack3DEngineController {
       case "runtime_terminated":
         setPortrait(null);
         this.systems.playerKnowledge.reset();
+        useHudStore.getState().bumpGameSerial();
+        resetAtlas();
         this.systems.engineState.uiAdapter.setFloorHere(null);
         resetMonsterGlance();
         this.systems.menuPreviews.publishInventoryState(null);
@@ -1985,6 +2002,13 @@ class Nethack3DEngine implements Nethack3DEngineController {
     this.systems.entityGrounding.dispose();
     this.systems.waterSplash.dispose();
     this.systems.mapEffects.dispose();
+    this.systems.placeAtmosphere.dispose();
+    this.systems.lineOfFire.dispose();
+    this.systems.travelStop.dispose();
+    this.systems.monsterMoods.dispose();
+    this.systems.mapNotePins.dispose();
+    this.systems.holyLight.dispose();
+    this.systems.placeAmbience.dispose();
     Object.values(this.systems.tileMaterials.materials).forEach((material) => material.dispose());
   }
 
@@ -1999,6 +2023,10 @@ class Nethack3DEngine implements Nethack3DEngineController {
     }
     if (this.startupOnly) {
       this.systems.webXrPresentation.renderStartupFrame(timeMs);
+      return;
+    }
+    // Polypiled: hit-stop holds the last frame for a moment (src/plus/hud/impact.ts).
+    if (!this.systems.webXrPresentation.active && isFrameHeld()) {
       return;
     }
     this.systems.tileUpdates.flushPendingTileUpdatesForFrame();
@@ -2034,6 +2062,14 @@ class Nethack3DEngine implements Nethack3DEngineController {
     this.systems.entityGrounding.update();
     this.systems.waterSplash.update(deltaSeconds);
     this.systems.mapEffects.update(deltaSeconds);
+    this.systems.placeAtmosphere.update(deltaSeconds, timeMs);
+    this.systems.entityBillboards.updateDoorSwings();
+    this.systems.lineOfFire.update(timeMs);
+    this.systems.travelStop.update(timeMs);
+    this.systems.monsterMoods.update(timeMs);
+    this.systems.mapNotePins.update(timeMs);
+    this.systems.holyLight.update(deltaSeconds);
+    this.systems.placeAmbience.update();
     this.systems.playerWeaponOverlay.sync();
     this.systems.directionPrompts.syncDirectionPromptOverlayVisibility();
     this.systems.directionPrompts.directionPromptOverlay?.update(

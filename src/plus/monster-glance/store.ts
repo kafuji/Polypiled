@@ -47,6 +47,11 @@ function update(): void {
   for (const listener of listeners) listener();
 }
 
+/** The monsters the hero sees, as the core last listed them. */
+export function glancedMonsters(): readonly GlancedMonster[] {
+  return monsters;
+}
+
 export function setGlancedMonsters(list: readonly GlancedMonster[]): void {
   monsters = list;
   update();

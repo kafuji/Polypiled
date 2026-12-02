@@ -350,6 +350,16 @@ export type Nh3dClientOptions = {
   monsterShatterBloodBorders: boolean;
   liveMessageLog: boolean;
   wikiLinks: boolean;
+  /** Polypiled HUD and effects (src/plus/hud). */
+  hudMessageBanners: boolean;
+  hudLevelTitleCards: boolean;
+  hudImpactEffects: boolean;
+  hudLowHpPulse: boolean;
+  hudPlaceAtmosphere: boolean;
+  hudLineOfFire: boolean;
+  hudMonsterMoods: boolean;
+  hudFootsteps: boolean;
+  hudAmbientSound: boolean;
   portraitDialog: boolean;
   showPersistentMobileMessageLog: boolean;
   rumbleEnabled: boolean;
@@ -526,6 +536,15 @@ export const defaultNh3dClientOptions: Nh3dClientOptions = {
   monsterShatterBloodBorders: true,
   liveMessageLog: true,
   wikiLinks: true,
+  hudMessageBanners: true,
+  hudLevelTitleCards: true,
+  hudImpactEffects: true,
+  hudLowHpPulse: true,
+  hudPlaceAtmosphere: true,
+  hudLineOfFire: true,
+  hudMonsterMoods: true,
+  hudFootsteps: true,
+  hudAmbientSound: true,
   portraitDialog: true,
   showPersistentMobileMessageLog: false,
   rumbleEnabled: true,
@@ -1373,6 +1392,42 @@ export function normalizeNh3dClientOptions(
       typeof overrides?.wikiLinks === "boolean"
         ? overrides.wikiLinks
         : defaultNh3dClientOptions.wikiLinks,
+    hudMessageBanners:
+      typeof overrides?.hudMessageBanners === "boolean"
+        ? overrides.hudMessageBanners
+        : defaultNh3dClientOptions.hudMessageBanners,
+    hudLevelTitleCards:
+      typeof overrides?.hudLevelTitleCards === "boolean"
+        ? overrides.hudLevelTitleCards
+        : defaultNh3dClientOptions.hudLevelTitleCards,
+    hudImpactEffects:
+      typeof overrides?.hudImpactEffects === "boolean"
+        ? overrides.hudImpactEffects
+        : defaultNh3dClientOptions.hudImpactEffects,
+    hudLowHpPulse:
+      typeof overrides?.hudLowHpPulse === "boolean"
+        ? overrides.hudLowHpPulse
+        : defaultNh3dClientOptions.hudLowHpPulse,
+    hudPlaceAtmosphere:
+      typeof overrides?.hudPlaceAtmosphere === "boolean"
+        ? overrides.hudPlaceAtmosphere
+        : defaultNh3dClientOptions.hudPlaceAtmosphere,
+    hudLineOfFire:
+      typeof overrides?.hudLineOfFire === "boolean"
+        ? overrides.hudLineOfFire
+        : defaultNh3dClientOptions.hudLineOfFire,
+    hudMonsterMoods:
+      typeof overrides?.hudMonsterMoods === "boolean"
+        ? overrides.hudMonsterMoods
+        : defaultNh3dClientOptions.hudMonsterMoods,
+    hudFootsteps:
+      typeof overrides?.hudFootsteps === "boolean"
+        ? overrides.hudFootsteps
+        : defaultNh3dClientOptions.hudFootsteps,
+    hudAmbientSound:
+      typeof overrides?.hudAmbientSound === "boolean"
+        ? overrides.hudAmbientSound
+        : defaultNh3dClientOptions.hudAmbientSound,
     portraitDialog: typeof overrides?.portraitDialog === "boolean" ? overrides.portraitDialog : true,
     showPersistentMobileMessageLog:
       typeof overrides?.showPersistentMobileMessageLog === "boolean"

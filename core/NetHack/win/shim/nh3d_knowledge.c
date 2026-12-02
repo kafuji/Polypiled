@@ -137,7 +137,25 @@ enum nh3d_special_level {
     NH3D_SPECIAL_AIR = 10,
     NH3D_SPECIAL_FIRE = 11,
     NH3D_SPECIAL_WATER = 12,
-    NH3D_SPECIAL_ASTRAL = 13
+    NH3D_SPECIAL_ASTRAL = 13,
+    /* Polypiled: levels the hero tells apart on arrival, for the shell's
+       level title cards */
+    NH3D_SPECIAL_ORACLE = 14,
+    NH3D_SPECIAL_MINETOWN = 15,
+    NH3D_SPECIAL_MINES_END = 16,
+    NH3D_SPECIAL_BIGROOM = 17,
+    NH3D_SPECIAL_SOKOBAN_TOP = 18,
+    NH3D_SPECIAL_ROGUE = 19,
+    NH3D_SPECIAL_BATTLEFIELD = 20,
+    NH3D_SPECIAL_DINING_HALL = 21,
+    NH3D_SPECIAL_MAUSOLEUM = 22,
+    NH3D_SPECIAL_THIEVES_DEN = 23,
+    NH3D_SPECIAL_QUEST_GOAL = 24,
+    NH3D_SPECIAL_FAKEWIZ = 25,
+    NH3D_SPECIAL_BAALZ = 26,
+    NH3D_SPECIAL_JUIBLEX = 27,
+    NH3D_SPECIAL_ORCUS = 28,
+    NH3D_SPECIAL_ASMODEUS = 29
 };
 
 /* Medusa's island and the Castle's moat are told by their water: the hero
@@ -638,6 +656,44 @@ nh3d_special_level(void)
         return NH3D_SPECIAL_WATER;
     if (Is_astralevel(&u.uz))
         return NH3D_SPECIAL_ASTRAL;
+    if (Is_oracle_level(&u.uz))
+        return NH3D_SPECIAL_ORACLE;
+    if (Is_mineend_level(&u.uz))
+        return NH3D_SPECIAL_MINES_END;
+    if (Is_bigroom(&u.uz))
+        return NH3D_SPECIAL_BIGROOM;
+    if (Is_sokoend_level(&u.uz))
+        return NH3D_SPECIAL_SOKOBAN_TOP;
+    if (Is_rogue_level(&u.uz))
+        return NH3D_SPECIAL_ROGUE;
+    if (Is_nemesis(&u.uz))
+        return NH3D_SPECIAL_QUEST_GOAL;
+    if (Is_baal_level(&u.uz))
+        return NH3D_SPECIAL_BAALZ;
+    if (Is_juiblex_level(&u.uz))
+        return NH3D_SPECIAL_JUIBLEX;
+    if (Is_asmo_level(&u.uz))
+        return NH3D_SPECIAL_ASMODEUS;
+    {
+        s_level *sp = Is_special(&u.uz);
+
+        if (sp) {
+            if (!strncmp(sp->proto, "minetn", 6))
+                return NH3D_SPECIAL_MINETOWN;
+            if (!strncmp(sp->proto, "fakewiz", 7))
+                return NH3D_SPECIAL_FAKEWIZ;
+            if (!strcmp(sp->proto, "orcus"))
+                return NH3D_SPECIAL_ORCUS;
+            if (!strcmp(sp->proto, "thieves"))
+                return NH3D_SPECIAL_THIEVES_DEN;
+            /* the midway set pieces: the battlefield is a warzone, the
+               mausoleum a graveyard, the giants' dining hall neither */
+            if (!strcmp(sp->proto, "midway"))
+                return svl.level.flags.warzone ? NH3D_SPECIAL_BATTLEFIELD
+                       : svl.level.flags.graveyard ? NH3D_SPECIAL_MAUSOLEUM
+                       : NH3D_SPECIAL_DINING_HALL;
+        }
+    }
     return NH3D_SPECIAL_NONE;
 }
 
@@ -910,6 +966,85 @@ nh3d_health_word(struct monst *mon)
                : "nearly dead";
 }
 
+/* Polypiled: the hero's average speed, counting intrinsic and extrinsic
+   speed the way moveloop() hands out extra moves. */
+static int
+nh3d_hero_speed(void)
+{
+    int speed = Upolyd ? gy.youmonst.data->mmove : NORMAL_SPEED;
+
+    if (Very_fast)
+        speed += (NORMAL_SPEED * 2) / 3;
+    else if (Fast)
+        speed += NORMAL_SPEED / 3;
+    return speed;
+}
+
+/* Polypiled: the chance (percent) that the hero's next melee blow lands,
+   and its damage range, worked out from what the hero knows only: the
+   monster type's base AC (not its worn armor), no Luck, no unknown
+   enchantment, no unknown blessing, no ring of increase accuracy.  Follows
+   find_roll_to_hit() and dmgval() without their side effects.  Returns
+   FALSE when there is no simple weapon blow to estimate. */
+static boolean
+nh3d_melee_estimate(struct monst *mtmp, int *hit, int *dmin, int *dmax)
+{
+    struct permonst *ptr = mtmp->data;
+    struct obj *wep = uwep;
+    boolean weapon = wep && (wep->oclass == WEAPON_CLASS || is_weptool(wep));
+    int tmp, cap, bonus, dice;
+
+    if (Upolyd || u.uswallow || (wep && is_launcher(wep)))
+        return FALSE;
+    tmp = 1 + abon() + ptr->ac + u.ulevel;
+    if (mtmp->mstun)
+        tmp += 2;
+    if (mtmp->mflee)
+        tmp += 2;
+    if (!mtmp->mcanmove)
+        tmp += 4;
+    if (Role_if(PM_MONK)) {
+        if (uarm)
+            tmp -= gu.urole.spelarmr;
+        else if (!uwep && !uarms)
+            tmp += (u.ulevel / 3) + 2;
+    }
+    if (is_orc(ptr) && Race_if(PM_ELF))
+        tmp++;
+    if ((cap = near_capacity()) != 0)
+        tmp -= (cap * 2) - 1;
+    if (u.utrap)
+        tmp -= 3;
+    if (wep) {
+        tmp += hitval(wep, mtmp);
+        if (weapon && !wep->known)
+            tmp -= wep->spe;
+        if (weapon && wep->blessed && !wep->bknown
+            && mon_hates_blessings(mtmp))
+            tmp -= 2;
+    }
+    tmp += weapon_hit_bonus(wep);
+    /* the blow lands when tmp > rnd(20) */
+    *hit = max(0, min(20, tmp - 1)) * 5;
+
+    bonus = dbon() + weapon_dam_bonus(wep);
+    if (weapon) {
+        dice = bigmonst(ptr) ? objects[wep->otyp].oc_wldam
+                             : objects[wep->otyp].oc_wsdam;
+        if (wep->known)
+            bonus += wep->spe;
+        *dmin = 1 + bonus;
+        *dmax = max(1, dice) + bonus;
+    } else {
+        dice = (!wep && martial_bonus()) ? 4 : 2;
+        *dmin = 1 + bonus;
+        *dmax = dice + bonus;
+    }
+    *dmin = max(1, *dmin);
+    *dmax = max(*dmin, *dmax);
+    return TRUE;
+}
+
 static void
 nh3d_build_monster_glance(struct nh3d_json *js)
 {
@@ -935,6 +1070,25 @@ nh3d_build_monster_glance(struct nh3d_json *js)
             nh3d_json_string(js, nh3d_health_word(mtmp));
             nh3d_json_raw(js, mtmp->mtame ? ",\"tame\":true"
                               : mtmp->mpeaceful ? ",\"peaceful\":true" : "");
+            /* Polypiled: what one can tell by looking: fleeing, faster
+               than the hero, and for a monster in reach, how a blow at it
+               would likely go */
+            if (mtmp->mflee)
+                nh3d_json_raw(js, ",\"flee\":true");
+            if (mtmp->data->mmove > nh3d_hero_speed())
+                nh3d_json_raw(js, ",\"fast\":true");
+            if (!mtmp->mtame && distu(mtmp->mx, mtmp->my) <= 2) {
+                int hit, dmin, dmax;
+
+                if (nh3d_melee_estimate(mtmp, &hit, &dmin, &dmax)) {
+                    nh3d_json_raw(js, ",\"hit\":");
+                    nh3d_json_int(js, hit);
+                    nh3d_json_raw(js, ",\"dmin\":");
+                    nh3d_json_int(js, dmin);
+                    nh3d_json_raw(js, ",\"dmax\":");
+                    nh3d_json_int(js, dmax);
+                }
+            }
             nh3d_json_raw(js, "}");
         }
     }
@@ -1997,6 +2151,65 @@ nh3d_note_getpos(int active, int x, int y)
     }, active, x, y);
 }
 
+/* Polypiled: decode a hex string in place; FALSE when it is not hex */
+static boolean
+nh3d_unhex(char *s)
+{
+    char *in = s, *out = s;
+
+    while (in[0] && in[1]) {
+        int hi = digit(in[0]) ? in[0] - '0'
+                 : (in[0] >= 'a' && in[0] <= 'f') ? in[0] - 'a' + 10 : -1;
+        int lo = digit(in[1]) ? in[1] - '0'
+                 : (in[1] >= 'a' && in[1] <= 'f') ? in[1] - 'a' + 10 : -1;
+
+        if (hi < 0 || lo < 0)
+            return FALSE;
+        *out++ = (char) ((hi << 4) | lo);
+        in += 2;
+    }
+    if (*in)
+        return FALSE;
+    *out = '\0';
+    return TRUE;
+}
+
+static void
+nh3d_apply_pickrules(char *opts, char *types, char *exceptions)
+{
+    char *line, *next;
+    int i, n;
+
+    if (strlen(opts) < 3 || opts[2] != 'w' || !nh3d_unhex(types)
+        || !nh3d_unhex(exceptions))
+        return;
+    flags.pickup = opts[0] == '1';
+    flags.pickup_thrown = opts[1] == '1';
+    nh3d_autopickup_maxwt = max(0, atoi(opts + 3));
+    /* keep only real object class symbols, once each */
+    for (i = n = 0; types[i] && n < MAXOCLASSES - 1; i++) {
+        if (def_char_to_objclass(types[i]) == MAXOCLASSES
+            || strchr(types + i + 1, types[i]))
+            continue;
+        flags.pickup_types[n++] = types[i];
+    }
+    flags.pickup_types[n] = '\0';
+    free_autopickup_exceptions();
+    for (line = exceptions; line && *line; line = next) {
+        if ((next = strchr(line, '\n')) != 0)
+            *next++ = '\0';
+        /* "<pattern" picks up, ">pattern" leaves; the core's own
+           syntax wants it in double quotes */
+        if ((*line == '<' || *line == '>') && line[1]
+            && !strchr(line, '"') && strlen(line) < BUFSZ - 3) {
+            char quoted[BUFSZ];
+
+            Sprintf(quoted, "\"%s\"", line);
+            (void) add_autopickup_exception(quoted);
+        }
+    }
+}
+
 int
 nh3d_inventory_command(void)
 {
@@ -2032,6 +2245,13 @@ nh3d_inventory_command(void)
     if (!strcmp(args[0], "reveal") && nargs == 1) {
         if (wizard)
             nh3d_publish_reveal();
+        return ECMD_OK;
+    }
+    /* pickrules:<on><thrown>w<max weight>:<types hex>:<exceptions hex>:
+       the shell's autopickup rules dialog; replaces the autopickup
+       options and exceptions at once, takes no time */
+    if (!strcmp(args[0], "pickrules") && nargs == 4) {
+        nh3d_apply_pickrules(args[1], args[2], args[3]);
         return ECMD_OK;
     }
     /* pickup:<ids>  drop:<ids>  loot:<container>:<out ids>:<in ids> */

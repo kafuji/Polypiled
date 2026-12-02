@@ -25,6 +25,8 @@ import type { RenderPipeline } from "../rendering/render-pipeline";
 import type { RunTelemetry } from "../world/run-telemetry";
 import type { TileContextActions } from "../ui/tile-context-actions";
 import type { TouchInput } from "./touch-input";
+import { HeldSearch } from "./held-search";
+import { useGameStore } from "../../../state/gameStore";
 
 export interface KeyboardInputDependencies {
   readonly audioHapticsPlatform: Pick<
@@ -305,7 +307,20 @@ export class KeyboardInput {
     return true;
   }
 
+  /** Polypiled: holding `s` keeps searching (held-search.ts). */
+  private readonly heldSearch = new HeldSearch({
+    sendSearch: () => this.dependencies.inputCommands.sendInput("s"),
+    isBlocked: () =>
+      this.dependencies.promptDialogs.isUiInputBlocked() ||
+      this.dependencies.questionMenus.isInQuestion ||
+      this.dependencies.directionPrompts.isInDirectionQuestion,
+    currentHp: () => useGameStore.getState().playerStats.hp,
+  });
+
   handleKeyUp(event: KeyboardEvent): void {
+    if (event.key === "s" || event.key === "S") {
+      this.heldSearch.stop();
+    }
     if (event.key === "Alt" || event.key === "Meta") {
       this.dependencies.extendedCommands.altOrMetaHeld = false;
     }
@@ -336,6 +351,7 @@ export class KeyboardInput {
   }
 
   handleWindowBlur(): void {
+    this.heldSearch.stop();
     const wasMiddleMouseRotating = this.dependencies.mouseInput.isMiddleMouseDown;
     this.dependencies.extendedCommands.altOrMetaHeld = false;
     this.dependencies.movementInput.clearPlayerCliparoundInputCooldown();
@@ -1034,6 +1050,17 @@ export class KeyboardInput {
 
     // Send input to local runtime for normal gameplay
     const normalizedGameplayKey = String(event.key || "").trim();
+    // Polypiled: a held `s` repeats under HeldSearch's control, not the OS's.
+    if (normalizedGameplayKey === "s" && !event.ctrlKey && !event.altKey && !event.metaKey) {
+      if (event.repeat) {
+        event.preventDefault();
+        return;
+      }
+      this.dependencies.inputCommands.sendInput("s");
+      this.heldSearch.begin();
+      return;
+    }
+    this.heldSearch.stop();
     if (normalizedGameplayKey === "t" || normalizedGameplayKey === "f") {
       this.dependencies.audioHapticsPlatform.armPendingThrownWeaponDirectionSound();
     } else {

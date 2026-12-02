@@ -14,9 +14,9 @@ import type {
 import { useI18n } from "../../../i18n";
 import { translateGameLocation } from "../../../i18n/game-location";
 import { translatePlayerTitle } from "../../../i18n/player-title";
-import { translateStatusBadgeLabel } from "../../../i18n/status-text";
 import { resolveExperienceProgress } from "../../../game/experience";
 import { StatMeter } from "./StatMeter";
+import { StatusBadge } from "../../../plus/hud/StatusBadge";
 
 export interface StatusBarProps {
   startup: boolean;
@@ -171,12 +171,7 @@ export function StatusBar({
           <div className="nh3d-stats-hunger nh3d-stats-desktop-secondary">
             <span className="nh3d-stats-status-list">
               {playerStatusBadges.map((status) => (
-                <span
-                  className={`nh3d-stats-status-badge is-${status.severity}`}
-                  key={`desktop-status-${status.label}`}
-                >
-                  {translateStatusBadgeLabel(status.label, locale)}
-                </span>
+                <StatusBadge key={`desktop-status-${status.label}`} status={status} />
               ))}
             </span>
           </div>
@@ -188,12 +183,7 @@ export function StatusBar({
               <span className="nh3d-stats-mobile-location-status">
                 <span className="nh3d-stats-status-list">
                   {playerStatusBadges.map((status) => (
-                    <span
-                      className={`nh3d-stats-status-badge is-${status.severity}`}
-                      key={`mobile-status-${status.label}`}
-                    >
-                      {translateStatusBadgeLabel(status.label, locale)}
-                    </span>
+                    <StatusBadge key={`mobile-status-${status.label}`} status={status} />
                   ))}
                 </span>
               </span>

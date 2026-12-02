@@ -41,7 +41,7 @@ describe("player status presentation", () => {
   it("distinguishes normal hunger, satiation and critical hunger", () => {
     expect(resolveHungerStatusBadge(" not hungry ")).toBeNull();
     expect(resolveHungerStatusBadge("Satiated")).toEqual({
-      label: "Satiated", severity: "good",
+      label: "Satiated", severity: "good", key: "hunger:satiated",
     });
     expect(resolveHungerStatusBadge("Hungry")?.severity).toBe("warning");
     for (const label of ["Weak", "Fainting", "Fainted", "Starved"]) {
@@ -82,8 +82,8 @@ describe("player status presentation", () => {
       conditionMask: 0x2,
     };
     expect(buildPlayerStatusBadges(stats)).toEqual([
-      { label: "Weak", severity: "danger" },
-      { label: "Burdened", severity: "warning" },
+      { label: "Weak", severity: "danger", key: "hunger:weak" },
+      { label: "Burdened", severity: "warning", key: "load:burdened" },
       ...resolveConditionStatusBadges(0x2),
     ]);
   });

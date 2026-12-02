@@ -925,6 +925,10 @@ check_autopickup_exceptions(struct obj *obj)
     return ape;
 }
 
+/* Polypiled: autopickup leaves behind anything heavier than this
+   (0: no limit); set by the shell's autopickup rules, not saved */
+int nh3d_autopickup_maxwt = 0;
+
 boolean
 autopick_testobj(struct obj *otmp, boolean calc_costly)
 {
@@ -954,6 +958,11 @@ autopick_testobj(struct obj *otmp, boolean calc_costly)
 
     /* check for pickup_types */
     pickit = (!*otypes || strchr(otypes, otmp->oclass));
+    /* Polypiled: the shell's autopickup rules can leave heavy things
+       behind; an explicit exception below still wins */
+    if (pickit && nh3d_autopickup_maxwt > 0 && otmp->oclass != COIN_CLASS
+        && otmp->owt > (unsigned) nh3d_autopickup_maxwt)
+        pickit = FALSE;
 
     /* check for autopickup exceptions */
     ape = check_autopickup_exceptions(otmp);

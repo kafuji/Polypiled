@@ -434,6 +434,10 @@ export const toneAdjustShader = {
     brightness: { value: 0 },
     contrast: { value: 0 },
     gamma: { value: 1 },
+    // Polypiled: place color grading (effects/place-atmosphere.ts).
+    gradeTint: { value: new THREE.Vector3(1, 1, 1) },
+    gradeLift: { value: new THREE.Vector3(0, 0, 0) },
+    gradeSaturation: { value: 1 },
   },
   vertexShader: `
     varying vec2 vUv;
@@ -447,11 +451,16 @@ export const toneAdjustShader = {
     uniform float brightness;
     uniform float contrast;
     uniform float gamma;
+    uniform vec3 gradeTint;
+    uniform vec3 gradeLift;
+    uniform float gradeSaturation;
     varying vec2 vUv;
 
     void main() {
       vec4 texel = texture2D(tDiffuse, vUv);
       vec3 color = texel.rgb;
+      float luma = dot(color, vec3(0.299, 0.587, 0.114));
+      color = mix(vec3(luma), color, gradeSaturation) * gradeTint + gradeLift * (1.0 - luma);
       color += vec3(brightness);
       color = (color - 0.5) * (1.0 + contrast) + 0.5;
       float safeGamma = max(gamma, 0.001);

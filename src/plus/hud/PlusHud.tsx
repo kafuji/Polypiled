@@ -1,0 +1,409 @@
+import { useEffect, useRef, useState } from "react";
+import type { Nh3dClientOptions, PlayerStatsSnapshot } from "../../game/ui-types";
+import type { PlayerStatusBadge } from "../../ui/app/status/conditions";
+import { useGameStore } from "../../state/gameStore";
+import { useI18n } from "../../i18n";
+import { presentGameMessage } from "../../i18n/message-presentation";
+import { translateStatusBadgeLabel } from "../../i18n/status-text";
+import { onHudDamage, onHudMessage, useHudStore } from "./hud-bus";
+import { isKillMessage, playImpact, resolveDamageImpact } from "./impact";
+import { classifyImportantMessage, type ImportantMessageKind } from "./important-messages";
+import { isConditionWorthANotice, resolveConditionHelp } from "./condition-help";
+import { levelKey, resolveLevelTitle, type LevelTitle } from "./level-titles";
+import { fixedProcedure } from "../../game/engine/ui/inventory-procedures";
+import { autopickupOperation, loadAutopickupRules } from "./autopickup-rules";
+import { DungeonOverview, DungeonOverviewButton, MapNoteRequestDialog } from "./DungeonOverview";
+import { setAtlasOwner } from "./level-atlas";
+import "./hud.css";
+
+/**
+ * Polypiled: the screen-space HUD layer. Banners for important messages,
+ * notices for new conditions, level title cards, the low-HP pulse, the
+ * level-up burst, the "skills can be advanced" button and the ring shown
+ * while searching with `s` held.
+ */
+export interface PlusHudProps {
+  readonly active: boolean;
+  readonly hidden: boolean;
+  readonly clientOptions: Nh3dClientOptions;
+  readonly playerStats: PlayerStatsSnapshot;
+  readonly playerStatusBadges: readonly PlayerStatusBadge[];
+}
+
+export function PlusHud(props: PlusHudProps) {
+  if (!props.active) return null;
+  return (
+    <div className={`nh3d-hud-layer${props.hidden ? " is-hidden" : ""}`}>
+      {props.clientOptions.hudLowHpPulse ? <LowHpPulse stats={props.playerStats} /> : null}
+      <LevelUpBurst level={props.playerStats.level} />
+      {props.clientOptions.hudLevelTitleCards ? <LevelTitleCard dungeon={props.playerStats.dungeon} /> : null}
+      {props.clientOptions.hudMessageBanners ? <MessageBanners /> : null}
+      <ConditionNotices badges={props.playerStatusBadges} />
+      <EnhanceNotice />
+      <HeldSearchRing />
+      <AltarCheckButton />
+      <StopReasonNote />
+      <AutopickupRulesSync />
+      <AtlasOwnerSync name={props.playerStats.name} />
+      <DungeonOverviewButton />
+      <DungeonOverview />
+      <MapNoteRequestDialog />
+      {props.clientOptions.hudImpactEffects ? <ImpactFeel maxHp={props.playerStats.maxHp} /> : null}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
+interface Banner {
+  readonly id: number;
+  readonly text: string;
+  readonly icon: string;
+  readonly kind: ImportantMessageKind;
+}
+
+let nextBannerId = 1;
+
+function MessageBanners() {
+  const { locale } = useI18n();
+  const [banners, setBanners] = useState<readonly Banner[]>([]);
+  useEffect(() => onHudMessage((text) => {
+    const important = classifyImportantMessage(text);
+    if (!important) return;
+    const banner: Banner = { id: nextBannerId++, text, icon: important.icon, kind: important.kind };
+    setBanners((current) => [...current.filter((entry) => entry.text !== text), banner].slice(-3));
+    const lifetime = important.kind === "deadly" ? 4200 : 2800;
+    window.setTimeout(() => {
+      setBanners((current) => current.filter((entry) => entry.id !== banner.id));
+    }, lifetime);
+  }), []);
+  if (banners.length === 0) return null;
+  return (
+    <div className="nh3d-hud-banners" aria-live="assertive">
+      {banners.map((banner) => (
+        <div className={`nh3d-hud-banner is-${banner.kind}`} key={banner.id}>
+          <span className="nh3d-hud-banner-icon" aria-hidden="true">{banner.icon}</span>
+          <span>{presentGameMessage(banner.text, locale).text}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
+interface ConditionNotice {
+  readonly id: number;
+  readonly badge: PlayerStatusBadge;
+}
+
+let nextNoticeId = 1;
+
+function ConditionNotices({ badges }: { badges: readonly PlayerStatusBadge[] }) {
+  const { locale } = useI18n();
+  const previous = useRef<Set<string> | null>(null);
+  const [notices, setNotices] = useState<readonly ConditionNotice[]>([]);
+  useEffect(() => {
+    const keys = new Set(badges.map((badge) => badge.key ?? badge.label));
+    const before = previous.current;
+    previous.current = keys;
+    if (!before) return; // the first status of a session is not news
+    const fresh = badges.filter((badge) => !before.has(badge.key ?? badge.label) && isConditionWorthANotice(badge.key));
+    if (fresh.length === 0) return;
+    const added = fresh.map((badge) => ({ id: nextNoticeId++, badge }));
+    setNotices((current) => [...current, ...added].slice(-4));
+    for (const notice of added) {
+      window.setTimeout(() => setNotices((current) => current.filter((entry) => entry.id !== notice.id)), 3600);
+    }
+  }, [badges]);
+  if (notices.length === 0) return null;
+  return (
+    <div className="nh3d-hud-notices">
+      {notices.map(({ id, badge }) => {
+        const help = resolveConditionHelp(badge.key);
+        const text = help ? (locale === "ja" ? help.ja : help.en) : null;
+        return (
+          <div className={`nh3d-hud-notice is-${badge.severity}`} key={id}>
+            <div className="nh3d-hud-notice-title">
+              <span aria-hidden="true">{help?.icon ?? "•"}</span> {translateStatusBadgeLabel(badge.label, locale)}
+            </div>
+            {text ? <div className="nh3d-hud-notice-body">{text.what}</div> : null}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
+function LevelTitleCard({ dungeon }: { dungeon: string }) {
+  const { locale } = useI18n();
+  const knowledge = useHudStore((state) => state.knowledge);
+  const gameSerial = useHudStore((state) => state.gameSerial);
+  const shown = useRef<{ serial: number; levels: Set<string>; specials: Set<string> }>({
+    serial: -1,
+    levels: new Set(),
+    specials: new Set(),
+  });
+  const [card, setCard] = useState<(LevelTitle & { id: number }) | null>(null);
+  const level = knowledge?.level ?? null;
+  const key = level ? levelKey(level) : null;
+  const special = level?.specialLevel ?? null;
+  useEffect(() => {
+    if (!level || !key) return;
+    const memory = shown.current;
+    if (memory.serial !== gameSerial) {
+      memory.serial = gameSerial;
+      memory.levels.clear();
+      memory.specials.clear();
+    }
+    const newLevel = !memory.levels.has(key);
+    const newSpecial = special !== null && !memory.specials.has(`${key}:${special}`);
+    if (!newLevel && !newSpecial) return;
+    memory.levels.add(key);
+    if (special) memory.specials.add(`${key}:${special}`);
+    const title = resolveLevelTitle(level, dungeon, locale);
+    // A plain level only gets a card when first arriving; a recognized special level always does.
+    if (!newSpecial && !newLevel) return;
+    const id = Date.now();
+    setCard({ ...title, id });
+    const timer = window.setTimeout(() => setCard((current) => (current?.id === id ? null : current)), title.special ? 3600 : 2600);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key, special, gameSerial]);
+  if (!card) return null;
+  return (
+    <div className={`nh3d-hud-title-card${card.special ? " is-special" : ""}`} key={card.id}>
+      <div className="nh3d-hud-title-card-rule" />
+      <div className="nh3d-hud-title-card-title">{card.title}</div>
+      {card.subtitle ? <div className="nh3d-hud-title-card-subtitle">{card.subtitle}</div> : null}
+      <div className="nh3d-hud-title-card-rule" />
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
+function LowHpPulse({ stats }: { stats: PlayerStatsSnapshot }) {
+  const max = Math.max(1, stats.maxHp);
+  const fraction = stats.hp / max;
+  // NetHack's own "low HP" is below 1/7 of max or under 6; warn a little earlier.
+  const critical = stats.hp < 6 || fraction < 1 / 7;
+  const low = critical || fraction < 1 / 3;
+  if (!low || stats.hp <= 0) return null;
+  return <div className={`nh3d-hud-low-hp${critical ? " is-critical" : ""}`} aria-hidden="true" />;
+}
+
+// ---------------------------------------------------------------------------
+
+function LevelUpBurst({ level }: { level: number }) {
+  const { locale } = useI18n();
+  const previous = useRef<number | null>(null);
+  const gameSerial = useHudStore((state) => state.gameSerial);
+  const serialRef = useRef(gameSerial);
+  const [burst, setBurst] = useState<{ id: number; level: number } | null>(null);
+  useEffect(() => {
+    if (serialRef.current !== gameSerial) {
+      serialRef.current = gameSerial;
+      previous.current = null;
+    }
+    const before = previous.current;
+    previous.current = level;
+    if (before === null || level <= before) return;
+    const id = Date.now();
+    setBurst({ id, level });
+    const timer = window.setTimeout(() => setBurst((current) => (current?.id === id ? null : current)), 2200);
+    return () => window.clearTimeout(timer);
+  }, [level, gameSerial]);
+  if (!burst) return null;
+  return (
+    <div className="nh3d-hud-level-up" key={burst.id} aria-hidden="true">
+      <div className="nh3d-hud-level-up-ring" />
+      <div className="nh3d-hud-level-up-text">
+        {locale === "ja" ? `レベル ${burst.level}!` : `Level ${burst.level}!`}
+      </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
+const enhanceReady = /\byou feel more confident in your\b/i;
+const enhanceDone = /\byou are now (?:more|most) skilled in\b|\byou are now (?:basic|skilled|expert|master|grand master)\b/i;
+
+function EnhanceNotice() {
+  const { locale } = useI18n();
+  const controller = useGameStore((state) => state.engineController);
+  const gameSerial = useHudStore((state) => state.gameSerial);
+  const [ready, setReady] = useState(false);
+  useEffect(() => setReady(false), [gameSerial]);
+  useEffect(() => onHudMessage((text) => {
+    if (enhanceReady.test(text)) setReady(true);
+    else if (enhanceDone.test(text)) setReady(false);
+  }), []);
+  if (!ready) return null;
+  return (
+    <button
+      className="nh3d-hud-enhance"
+      type="button"
+      onClick={() => {
+        setReady(false);
+        controller?.runExtendedCommand("enhance");
+      }}
+      title={locale === "ja" ? "#enhance で技能を上げる" : "Advance skills with #enhance"}
+    >
+      <span aria-hidden="true">⚔</span>
+      {locale === "ja" ? " 技能を上げられます" : " Skills can be advanced"}
+    </button>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
+function HeldSearchRing() {
+  const heldSearch = useHudStore((state) => state.heldSearch);
+  const { locale } = useI18n();
+  if (!heldSearch) return null;
+  const turn = heldSearch.count % 10;
+  const progress = turn === 0 && heldSearch.count > 0 ? 1 : turn / 10;
+  const radius = 26;
+  const circumference = 2 * Math.PI * radius;
+  return (
+    <div className="nh3d-hud-search-ring" aria-live="polite">
+      <svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true">
+        <circle className="nh3d-hud-search-ring-track" cx="32" cy="32" r={radius} />
+        <circle
+          className="nh3d-hud-search-ring-fill"
+          cx="32"
+          cy="32"
+          r={radius}
+          strokeDasharray={`${circumference * progress} ${circumference}`}
+        />
+      </svg>
+      <div className="nh3d-hud-search-ring-count">{heldSearch.count}</div>
+      <div className="nh3d-hud-search-ring-label">{locale === "ja" ? "探索中" : "Searching"}</div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
+function ImpactFeel({ maxHp }: { maxHp: number }) {
+  const maxHpRef = useRef(maxHp);
+  maxHpRef.current = maxHp;
+  useEffect(() => {
+    const offDamage = onHudDamage((kind, amount) => {
+      const strength = resolveDamageImpact(kind, amount, maxHpRef.current);
+      if (strength) playImpact(strength);
+    });
+    const offMessage = onHudMessage((text) => {
+      if (isKillMessage(text)) playImpact("kill");
+    });
+    return () => {
+      offDamage();
+      offMessage();
+    };
+  }, []);
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+
+/** Keeps the dungeon atlas under the hero's name (localStorage). */
+function AtlasOwnerSync({ name }: { readonly name: string }) {
+  useEffect(() => {
+    if (name) setAtlasOwner(name);
+  }, [name]);
+  return null;
+}
+
+/** The game serial the saved autopickup rules were last sent for. */
+let autopickupAppliedSerial = -1;
+
+/** Sends the saved autopickup rules once at the start of every game. */
+function AutopickupRulesSync() {
+  const controller = useGameStore((state) => state.engineController);
+  const serial = useHudStore((state) => state.gameSerial);
+  const ready = useHudStore((state) => state.knowledge !== null);
+  useEffect(() => {
+    if (!controller || !ready || autopickupAppliedSerial === serial) return;
+    autopickupAppliedSerial = serial;
+    const rules = loadAutopickupRules();
+    if (!rules) return;
+    controller.runInventoryProcedure(fixedProcedure("Autopickup rules", [autopickupOperation(rules)]));
+  }, [controller, ready, serial]);
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+
+/** Coins, the iron ball and its chain never need an altar check. */
+const ALTAR_SKIP_CLASSES = new Set([12, 15, 16]);
+
+function AltarCheckButton() {
+  const { locale } = useI18n();
+  const floorHere = useGameStore((state) => state.floorHere);
+  const inventory = useGameStore((state) => state.inventoryState);
+  const controller = useGameStore((state) => state.engineController);
+  const procedure = useGameStore((state) => state.inventoryProcedure);
+  if (!floorHere || floorHere.hidden || !/^altar/i.test(floorHere.feature.trim()) || !inventory) return null;
+  if (procedure?.status === "running") return null;
+  const unknown = inventory.objects.filter(
+    (object) => object.buc === null && object.wornMask === 0 && !object.unpaid && !ALTAR_SKIP_CLASSES.has(object.objectClass),
+  );
+  if (unknown.length === 0) return null;
+  const run = (): void => {
+    const items = unknown.map((object) => ({ id: object.id }));
+    controller?.runInventoryProcedure(
+      fixedProcedure(locale === "ja" ? "祭壇で BUC を確かめる" : "Check blessings at the altar", [
+        { op: "drop", items },
+        { op: "pickup", items },
+      ]),
+    );
+  };
+  return (
+    <button className="nh3d-hud-altar" type="button" onClick={run}>
+      <span aria-hidden="true">✨</span>{" "}
+      {locale === "ja"
+        ? `未確認の ${unknown.length} 品を祭壇で調べる`
+        : `Drop ${unknown.length} unknown item${unknown.length === 1 ? "" : "s"} on the altar and pick them up`}
+    </button>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
+function StopReasonNote() {
+  const { locale } = useI18n();
+  const reason = useHudStore((state) => state.stopReason);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    if (!reason) return;
+    setVisible(true);
+    const timer = window.setTimeout(() => setVisible(false), 2600);
+    return () => window.clearTimeout(timer);
+  }, [reason]);
+  if (!reason || !visible) return null;
+  const ja = locale === "ja";
+  let text: string;
+  switch (reason.kind) {
+    case "monster":
+      text = ja ? "敵が見えたので止まりました" : "Stopped: a monster came into view";
+      break;
+    case "objects":
+      text = ja ? "物の上で止まりました" : "Stopped: something lies here";
+      break;
+    case "message":
+      text = (ja ? "止まりました: " : "Stopped: ") + presentGameMessage(reason.message ?? "", locale).text;
+      break;
+    default:
+      text = ja ? "ここで止まりました" : "Stopped here";
+      break;
+  }
+  return (
+    <div className={`nh3d-hud-stop-reason is-${reason.kind}`} key={reason.at}>
+      <span aria-hidden="true">!</span> {text}
+    </div>
+  );
+}

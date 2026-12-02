@@ -1,4 +1,5 @@
 import { nh3dOpenCharacterSheetEventName } from "../../ui-types";
+import { requestAtlasNote } from "../../../plus/hud/level-atlas";
 import type { RepeatableActionSpec } from "../shared/types";
 import type { AudioHapticsPlatform } from "../audio/audio-haptics-platform";
 import type { Camera } from "../camera/camera";
@@ -20,6 +21,8 @@ import type { TilesetAssets } from "../rendering/tileset-assets";
 import type { TileUpdates } from "../world/tile-updates";
 
 export interface InputCommandsDependencies {
+  /** Polypiled: watches click-travel to tell why it stopped (optional for tests). */
+  readonly travelStop?: Pick<import("../ui/travel-stop").TravelStop, "noteTravel">;
   readonly audioHapticsPlatform: Pick<
     AudioHapticsPlatform,
     "armPendingPlayerFootstepSound"
@@ -151,6 +154,12 @@ export interface InputCommandsDependencies {
 /** Runtime input transport, commands, repeat actions and automatic direction answers. */
 export class InputCommands {
   constructor(private readonly dependencies: InputCommandsDependencies) {}
+
+  /**
+   * Polypiled: the last key sent as a command (outside prompts), for the
+   * line-of-fire preview to tell a throw or zap from other direction prompts.
+   */
+  lastCommandInput: string | null = null;
 
   pendingInventoryContextPromptCloseRequestedAtMs: number = 0;
 
@@ -975,6 +984,13 @@ export class InputCommands {
       case "info":
         this.executeContextualTileInfoAction();
         break;
+      case "note": {
+        // Polypiled: pin a note on the square (dungeon overview, 3D pin).
+        const target = this.dependencies.tileContextActions.activeContextActionTile;
+        this.dependencies.tileContextActions.closeAnyTileContextMenu(true);
+        if (target) requestAtlasNote(target.x, target.y);
+        break;
+      }
       default:
         break;
     }
@@ -1091,6 +1107,13 @@ export class InputCommands {
         .toLowerCase() !== "z"
     ) {
       this.dependencies.runTelemetry.recentSpellKillAttribution = null;
+    }
+    if (
+      !this.dependencies.questionMenus.isInQuestion &&
+      !this.dependencies.directionPrompts.isInDirectionQuestion &&
+      !this.dependencies.positionSelection.positionInputModeActive
+    ) {
+      this.lastCommandInput = String(resolvedInput || "");
     }
     const shouldTreatAsPlayerMovementInput =
       this.dependencies.movementInput.isMovementInput(resolvedInput) &&
@@ -1215,6 +1238,7 @@ export class InputCommands {
       this.dependencies.audioHapticsPlatform.armPendingPlayerFootstepSound();
       this.dependencies.movementInput.armPlayerCliparoundInputCooldown();
     }
+    if (button === 0) this.dependencies.travelStop?.noteTravel(x, y);
     this.dependencies.engineState.session.sendMouseInput(x, y, button);
   }
 }

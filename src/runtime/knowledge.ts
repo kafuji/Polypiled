@@ -182,11 +182,31 @@ export type KnowledgeSpecialLevel =
   | "air"
   | "fire"
   | "water"
-  | "astral";
+  | "astral"
+  // Polypiled (format 3, ids 14+): levels the hero recognizes on arrival.
+  | "oracle"
+  | "minetown"
+  | "mines-end"
+  | "bigroom"
+  | "sokoban-top"
+  | "rogue"
+  | "battlefield"
+  | "dining-hall"
+  | "mausoleum"
+  | "thieves-den"
+  | "quest-goal"
+  | "fakewiz"
+  | "baalz"
+  | "juiblex"
+  | "orcus"
+  | "asmodeus";
 
 const SPECIAL_LEVELS: readonly (KnowledgeSpecialLevel | null)[] = [
   null, "medusa", "castle", "valley", "sanctum", "ludios", "vlad-tower", "wizard-tower",
   "quest-home", "earth", "air", "fire", "water", "astral",
+  "oracle", "minetown", "mines-end", "bigroom", "sokoban-top", "rogue",
+  "battlefield", "dining-hall", "mausoleum", "thieves-den", "quest-goal",
+  "fakewiz", "baalz", "juiblex", "orcus", "asmodeus",
 ];
 
 /** Hostile monsters the hero can spot that the map shows as monsters. */

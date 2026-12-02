@@ -974,6 +974,7 @@ export class TileContextActions {
       if (options.includeCast) {
         addExtendedAction("cast", "Cast");
       }
+      addContextualAction("note", "Pin a note");
       addContextualAction("info", "Info");
       const infoIndex = actions.findIndex(
         (action) => action.kind === "contextual" && action.id === "info",

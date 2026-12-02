@@ -11,6 +11,8 @@ export type StatusSeverity = "good" | "warning" | "danger";
 export type PlayerStatusBadge = {
   label: string;
   severity: StatusSeverity;
+  /** Polypiled: stable key for icons and help ("cond:<mask>", "hunger:<word>", "load:<word>"). */
+  key?: string;
 };
 
 export const playerConditionStatusDefinitions5: ReadonlyArray<{
@@ -105,11 +107,12 @@ export function resolveHungerStatusBadge(
   if (normalized === "not hungry") {
     return null;
   }
+  const key = `hunger:${normalized}`;
   if (normalized === "satiated") {
-    return { label, severity: "good" };
+    return { label, severity: "good", key };
   }
   if (normalized === "hungry") {
-    return { label, severity: "warning" };
+    return { label, severity: "warning", key };
   }
   if (
     normalized === "weak" ||
@@ -117,9 +120,9 @@ export function resolveHungerStatusBadge(
     normalized === "fainted" ||
     normalized === "starved"
   ) {
-    return { label, severity: "danger" };
+    return { label, severity: "danger", key };
   }
-  return { label, severity: "warning" };
+  return { label, severity: "warning", key };
 }
 
 export function resolveEncumbranceStatusBadge(
@@ -130,20 +133,21 @@ export function resolveEncumbranceStatusBadge(
     return null;
   }
   const normalized = label.toLowerCase();
+  const key = `load:${normalized.replace(/[^a-z]/g, "")}`;
   if (normalized.includes("unencumbered")) {
-    return { label, severity: "good" };
+    return { label, severity: "good", key };
   }
   if (normalized.includes("burdened") || normalized.includes("stressed")) {
-    return { label, severity: "warning" };
+    return { label, severity: "warning", key };
   }
   if (
     normalized.includes("strained") ||
     normalized.includes("overtaxed") ||
     normalized.includes("overloaded")
   ) {
-    return { label, severity: "danger" };
+    return { label, severity: "danger", key };
   }
-  return { label, severity: "warning" };
+  return { label, severity: "warning", key };
 }
 
 export function resolveConditionStatusDefinitions(
@@ -171,6 +175,7 @@ export function resolveConditionStatusBadges(
     .map((entry) => ({
       label: entry.label,
       severity: entry.severity,
+      key: `cond:${entry.mask >>> 0}`,
     }));
 }
 
