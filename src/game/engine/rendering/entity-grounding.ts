@@ -6,6 +6,7 @@ import type { MovementInput } from "../input/movement-input";
 import type { EngineState } from "../runtime/engine-state";
 import type { PlayerMovement } from "../world/player-movement";
 import type { EntityMovement } from "../world/entity-movement";
+import type { RuntimeEntityTracking } from "../world/runtime-entity-tracking";
 import { TILE_SIZE } from "../../constants";
 import type { EntityBillboards } from "./entity-billboards";
 import {
@@ -45,7 +46,8 @@ export interface EntityGroundingDependencies {
   readonly movementInput: Pick<MovementInput, "isFpsMode">;
   readonly playerMovement: Pick<PlayerMovement, "hasSeenPlayerPosition" | "playerPos">;
   readonly renderPipeline: Pick<RenderPipeline, "scene" | "renderer">;
-  readonly entityMovement: Pick<EntityMovement, "finishEntityMoveTransition">;
+  readonly entityMovement: Pick<EntityMovement, "finishEntityMoveTransition" | "activeEntityMoveTransitions">;
+  readonly runtimeEntityTracking: Pick<RuntimeEntityTracking, "ridingSteedId" | "getTrackedEntityMoveTransitionId">;
   readonly tilesetAssets: Pick<TilesetAssets, "isHiResTilesActive" | "shouldUseVultureTiles">;
   readonly waterSplash: Pick<WaterSplash, "splash" | "drip">;
   /** Status condition bits (BL_MASK_*). */
@@ -64,6 +66,13 @@ export interface HeroSelfLook {
   readonly tileIndex: number | null;
 }
 
+/** A sprite to seat on the ground this frame: standing on its square, or moving between squares. */
+interface GroundedSprite {
+  readonly sprite: THREE.Sprite;
+  readonly isHero: boolean;
+  readonly shadow: THREE.Mesh | null;
+}
+
 interface AppliedPose {
   readonly baseCenterX: number;
   readonly baseCenterY: number;
@@ -76,7 +85,11 @@ interface AppliedPose {
 const LEGACY_SHADOW_OPACITY = 0.58;
 const SHADOW_PLANE_SIZE = 0.8;
 /** How high a rider sits on the steed, in rider heights. */
-const RIDER_RISE = 0.36;
+const RIDER_RISE = 0.18;
+/** How far past the steed's centre, away from the viewer, the rider's head may reach (in squares). */
+const RIDER_SQUARE_REACH = 0.4;
+/** Never pull the rider closer than this share of its distance to the camera. */
+const MIN_RIDER_PULL = 0.5;
 const STUMBLE_MS = 320;
 const EASE_RATE = 7;
 /** Where feet stand: this far from the square's centre towards the viewer. */
@@ -118,6 +131,12 @@ export class EntityGrounding {
   private readonly applied = new Map<THREE.Sprite, AppliedPose>();
 
   private readonly groundedShadows = new Set<THREE.Mesh>();
+
+  /**
+   * Shadows of sprites in a move animation, by transition id. A moving
+   * sprite leaves its square's billboard (and that shadow) behind.
+   */
+  private readonly movingShadows = new Map<string, THREE.Mesh>();
 
   private readonly metricsCache = new WeakMap<THREE.Texture, SpriteAlphaMetrics>();
 
@@ -165,11 +184,93 @@ export class EntityGrounding {
 
   private measureCanvas: HTMLCanvasElement | null = null;
 
-  /** The sprite that shows the hero: the rider while mounted. */
+  /** The sprite that shows the hero: the rider while mounted, the moving sprite while it moves. */
   heroSprite(): THREE.Sprite | null {
     if (this.riding && this.rider?.visible) return this.rider;
+    return this.findHeroSprite();
+  }
+
+  /**
+   * The sprite on the map that stands for the hero: the hero's (or, while
+   * riding, the steed's) move animation if one is running, else the
+   * billboard on the hero's square.
+   */
+  private findHeroSprite(): THREE.Sprite | null {
+    for (const transition of this.dependencies.entityMovement.activeEntityMoveTransitions.values()) {
+      if (transition.object instanceof THREE.Sprite && this.isHeroTransition(transition.id)) {
+        return transition.object;
+      }
+    }
+    if (!this.dependencies.playerMovement.hasSeenPlayerPosition) return null;
     const { x, y } = this.dependencies.playerMovement.playerPos;
     return this.dependencies.entityBillboards.monsterBillboards.get(`${x},${y}`) ?? null;
+  }
+
+  /** The hero's own move animation, or the steed's while riding. */
+  private isHeroTransition(transitionId: string): boolean {
+    if (transitionId === "player") return true;
+    const tracking = this.dependencies.runtimeEntityTracking;
+    const steedId = tracking.ridingSteedId;
+    return steedId !== null && transitionId === tracking.getTrackedEntityMoveTransitionId(steedId);
+  }
+
+  /** Every sprite to seat this frame, each with the shadow that goes with it. */
+  private collectGroundedSprites(): GroundedSprite[] {
+    const entries: GroundedSprite[] = [];
+    const movingIds = new Set<string>();
+    let movingHero = false;
+    for (const transition of this.dependencies.entityMovement.activeEntityMoveTransitions.values()) {
+      const sprite = transition.object;
+      if (!(sprite instanceof THREE.Sprite)) continue; // flat glyph planes lie on the floor
+      const isHero: boolean = !movingHero && this.isHeroTransition(transition.id);
+      movingHero ||= isHero;
+      movingIds.add(transition.id);
+      entries.push({ sprite, isHero, shadow: this.ensureMovingShadow(transition.id, sprite) });
+    }
+    this.removeMovingShadows(movingIds);
+    const { x, y } = this.dependencies.playerMovement.playerPos;
+    const heroKey = this.dependencies.playerMovement.hasSeenPlayerPosition && !movingHero ? `${x},${y}` : null;
+    const shadows = this.dependencies.entityBillboards.entityBlobShadows;
+    for (const [key, sprite] of this.dependencies.entityBillboards.monsterBillboards) {
+      entries.push({ sprite, isHero: key === heroKey, shadow: shadows.get(key) ?? null });
+    }
+    return entries;
+  }
+
+  private ensureMovingShadow(transitionId: string, sprite: THREE.Sprite): THREE.Mesh {
+    let shadow = this.movingShadows.get(transitionId);
+    if (!shadow) {
+      const material = new THREE.MeshBasicMaterial({
+        map: this.dependencies.entityBillboards.ensureEntityBlobShadowTexture(),
+        transparent: true,
+        opacity: LEGACY_SHADOW_OPACITY,
+        depthWrite: false,
+        depthTest: true,
+        toneMapped: false,
+      });
+      this.dependencies.lighting.patchMaterialForVignette(material, { entity: true });
+      const size = TILE_SIZE * SHADOW_PLANE_SIZE;
+      shadow = new THREE.Mesh(new THREE.PlaneGeometry(size, size), material);
+      shadow.name = `moving-shadow:${transitionId}`;
+      shadow.renderOrder = 905;
+      shadow.frustumCulled = false;
+      this.dependencies.renderPipeline.scene.add(shadow);
+      this.movingShadows.set(transitionId, shadow);
+    }
+    shadow.position.z = typeof sprite.userData.floorZ === "number" ? sprite.userData.floorZ : 0.028;
+    return shadow;
+  }
+
+  /** Drop the shadows of move animations that have ended (all of them without `keep`). */
+  private removeMovingShadows(keep: ReadonlySet<string> = new Set()): void {
+    for (const [transitionId, shadow] of this.movingShadows) {
+      if (keep.has(transitionId)) continue;
+      this.movingShadows.delete(transitionId);
+      this.groundedShadows.delete(shadow);
+      this.dependencies.renderPipeline.scene.remove(shadow);
+      shadow.geometry.dispose();
+      (shadow.material as THREE.Material).dispose();
+    }
   }
 
   /**
@@ -204,13 +305,13 @@ export class EntityGrounding {
     const options = this.dependencies.engineState.clientOptions;
     if (options.tilesetMode === "terminal" || this.dependencies.movementInput.isFpsMode()) {
       this.restoreAllShadows();
+      this.removeMovingShadows();
       this.hideRider();
       return;
     }
     const hiRes = this.dependencies.tilesetAssets.isHiResTilesActive();
     this.updateCameraAxes();
     const { x: px, y: py } = this.dependencies.playerMovement.playerPos;
-    const heroKey = this.dependencies.playerMovement.hasSeenPlayerPosition ? `${px},${py}` : null;
     const heroPose = resolveHeroPose({
       conditionMask: this.dependencies.readConditionMask(),
       trapHere: this.dependencies.readTrapHere(),
@@ -241,14 +342,14 @@ export class EntityGrounding {
     // Vulture tiles stand on their own bottom-centre anchor.
     const anchoring = !this.dependencies.tilesetAssets.shouldUseVultureTiles();
     let heroSprite: THREE.Sprite | null = null;
-    for (const [key, sprite] of this.dependencies.entityBillboards.monsterBillboards) {
-      const isHero = key === heroKey;
+    // Moving sprites too: a hero levitating, riding or sinking keeps that
+    // look while a step is animated, and everything keeps its shadow.
+    for (const { sprite, isHero, shadow } of this.collectGroundedSprites()) {
       if (isHero) heroSprite = sprite;
       const profile = this.profileFor(sprite);
       if (isHero && heroPose.hidden) {
         // Shown going under where it fell in; weapons and shadow hide too.
         sprite.visible = false;
-        const shadow = this.dependencies.entityBillboards.entityBlobShadows.get(key);
         if (shadow) {
           this.groundedShadows.add(shadow);
           shadow.visible = false;
@@ -300,7 +401,6 @@ export class EntityGrounding {
         // the lava or the water rather than sliding down the screen.
         this.setWaterline(sprite, anchor && sink > 0.002 ? anchor : null, sprite.userData.floorZ);
       }
-      const shadow = this.dependencies.entityBillboards.entityBlobShadows.get(key);
       if (shadow) {
         this.placeShadow(shadow, sprite, metrics, anchor, hiRes ? profile : null, Math.max(0, lift + bobOffset), shadowVisible);
       }
@@ -313,6 +413,7 @@ export class EntityGrounding {
   dispose(): void {
     this.restorePoses();
     this.restoreAllShadows();
+    this.removeMovingShadows();
     this.setWaterline(null, null, 0);
     this.removeStandIn();
     if (this.rider) {
@@ -760,9 +861,52 @@ export class EntityGrounding {
       heroSprite.center.x,
       heroSprite.center.y - (RIDER_RISE * steedScaleY) / Math.max(1e-6, riderScaleY),
     );
+    this.keepRiderOverSteedSquare(rider, heroSprite, texture);
     rider.renderOrder = heroSprite.renderOrder + 0.02;
     rider.visible = heroSprite.visible;
     this.riding = true;
+  }
+
+  /**
+   * A billboard leans back with the camera, so raising the rider up the
+   * screen also carries the top of the picture away from the viewer, into
+   * the square behind the steed: a wall there hides the hero's head. Move
+   * the rider towards the camera along the line of sight and shrink it by
+   * the same ratio - it looks exactly the same, but its top now stays over
+   * the steed's own square. The weapons follow, being placed from the
+   * rider's position and size.
+   */
+  private keepRiderOverSteedSquare(rider: THREE.Sprite, steed: THREE.Sprite, texture: THREE.Texture): void {
+    if (this.cameraUp3.lengthSq() < 1e-8) return; // no frame posed yet
+    const [riderWorld, top, steedWorld, away] = this.scratch;
+    const parent = rider.parent;
+    riderWorld.copy(rider.position);
+    steedWorld.copy(steed.position);
+    let parentScale = 1;
+    if (parent) {
+      parent.updateMatrixWorld();
+      riderWorld.applyMatrix4(parent.matrixWorld);
+      parentScale = top.setFromMatrixColumn(parent.matrixWorld, 1).length() || 1;
+    }
+    if (steed.parent) steedWorld.applyMatrix4(steed.parent.matrixWorld);
+    // Away from the viewer along the floor: the camera's up, laid flat.
+    away.set(this.cameraUp3.x, this.cameraUp3.y, 0);
+    if (away.lengthSq() < 1e-8) return; // looking straight down
+    away.normalize();
+    const metrics = this.metricsFor(texture);
+    const topV = 1 - metrics.topV; // top of what the picture shows, in sprite v
+    top.copy(riderWorld).addScaledVector(this.cameraUp3, (topV - rider.center.y) * rider.scale.y * parentScale);
+    const limit = TILE_SIZE * parentScale * RIDER_SQUARE_REACH;
+    const camera = this.cameraPosition;
+    // Distance away from the steed of a point pulled to C + k (P - C).
+    const fromCamera = (camera.x - steedWorld.x) * away.x + (camera.y - steedWorld.y) * away.y;
+    const topReach = (top.x - camera.x) * away.x + (top.y - camera.y) * away.y;
+    if (!(topReach > 1e-6) || fromCamera + topReach <= limit) return;
+    const pull = THREE.MathUtils.clamp((limit - fromCamera) / topReach, MIN_RIDER_PULL, 1);
+    riderWorld.sub(camera).multiplyScalar(pull).add(camera);
+    if (parent) parent.worldToLocal(riderWorld);
+    rider.position.copy(riderWorld);
+    rider.scale.set(rider.scale.x * pull, rider.scale.y * pull, 1);
   }
 
   /**

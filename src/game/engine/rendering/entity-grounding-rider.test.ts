@@ -44,6 +44,8 @@ function fixture() {
     lighting: { patchMaterialForVignette: () => {} },
     playerMovement: { hasSeenPlayerPosition: true, playerPos: { x: 5, y: 5 } },
     renderPipeline: { scene: new THREE.Scene() },
+    entityMovement: { activeEntityMoveTransitions: new Map() },
+    runtimeEntityTracking: { ridingSteedId: null, getTrackedEntityMoveTransitionId: (id: number) => `monster:${id}` },
     tilesetAssets: { shouldUseVultureTiles: () => false },
     readHeroSelfLook: () => look,
   } as never);

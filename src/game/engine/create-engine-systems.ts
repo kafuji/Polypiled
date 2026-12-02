@@ -541,6 +541,7 @@ export function createEngineSystems(coordinator: EngineCoordinator): EngineSyste
     get tilesetAssets() { return tilesetAssets; },
     get waterSplash() { return waterSplash; },
     get entityMovement() { return entityMovement; },
+    get runtimeEntityTracking() { return runtimeEntityTracking; },
     readConditionMask: () => playerStatus.statusConditionMask,
     readTrapHere: () => useGameStore.getState().floorHere?.trap ?? null,
     readHeroSelfLook: () => {
