@@ -639,12 +639,15 @@ of `struct edog`, so the save layout is unchanged.
     watchman at your bidding!"), and the monster reacts as if the hero had
     struck: it turns hostile and the hero loses alignment, onlookers react
     (the town watch arrests the hero), a shopkeeper gives chase, and a
-    temple priest's god strikes. If the pet then kills it in melee, the
-    hero takes the penalties of the kill too: murder, lost luck, a slain
-    priest or quest guardian, and the alignment change. The hero gets no
-    experience for it. A kill by a breath or spit attack is not charged.
-    (`ordered_attack()` in `dogmove.c`, `pet_kill_blame()` in `mon.c`; the
-    victim is marked by a spare bit of `struct monst`)
+    temple priest's god strikes. If the pet then kills it, by bite, breath,
+    spit or thrown missile, the hero takes the penalties of the kill too:
+    murder, lost luck, a slain priest or quest guardian, and the alignment
+    change. A peaceful bystander caught in the pet's breath counts the same,
+    as it would in the hero's own ray. The hero gets no experience for it.
+    (`ordered_attack()` in `dogmove.c`; `set_ordered_attacker()` and
+    `mondied()` in `mon.c`. A pet's attack, ranged ones included, lands
+    within its turn, so the attack in progress is noted only while it is
+    carried out. The victim is marked by a spare bit of `struct monst`.)
 - **Take this.** This is offered only for pets that have hands and are
   neither animals nor mindless. The hero hands over an item. The pet puts
   it on if it can wear it; otherwise it keeps it and may wield it on its

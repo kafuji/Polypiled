@@ -19,7 +19,7 @@ staticfn struct monst *find_targ(struct monst *, int, int, int);
 staticfn int find_friends(struct monst *, struct monst *, int);
 staticfn struct monst *best_target(struct monst *, boolean);
 staticfn boolean spares_peaceful(struct monst *, struct monst *);
-staticfn void ordered_attack(struct monst *, struct monst *);
+staticfn boolean ordered_attack(struct monst *, struct monst *);
 staticfn long score_targ(struct monst *, struct monst *);
 staticfn boolean can_reach_location(struct monst *, coordxy, coordxy, coordxy,
                                   coordxy) NONNULLARG1;
@@ -771,16 +771,18 @@ spares_peaceful(struct monst *mtmp, struct monst *mtarg)
 /* Polypiled: a pet that the hero told it may attack anyone goes for a
    peaceful monster on the hero's behalf, so the monster reacts as if the
    hero had struck: it turns hostile, a shopkeeper gives chase, a temple
-   priest's god strikes, and the town watch takes note.  Its death will be
-   charged to the hero too (pet_kill_blame()). */
-staticfn void
+   priest's god strikes, and the town watch takes note.  Deaths the attack
+   causes are charged to the hero too (see mondied()).  Returns TRUE when
+   the hero answers for this attack. */
+staticfn boolean
 ordered_attack(struct monst *mtmp, struct monst *mtarg)
 {
     boolean was_moving = svc.context.mon_moving, was_peaceful;
 
-    if (!has_edog(mtmp) || !EDOG(mtmp)->brawl || !mtarg->mpeaceful
-        || mtarg->mtame || Conflict)
-        return;
+    if (!has_edog(mtmp) || !EDOG(mtmp)->brawl || Conflict)
+        return FALSE;
+    if (!mtarg->mpeaceful || mtarg->mtame)
+        return TRUE;
     mtarg->mpetvictim = 1;
     was_peaceful = mtarg->mpeaceful;
     svc.context.mon_moving = FALSE;
@@ -796,6 +798,7 @@ ordered_attack(struct monst *mtmp, struct monst *mtarg)
             hot_pursuit(mtarg);
     }
     svc.context.mon_moving = was_moving;
+    return TRUE;
 }
 
 staticfn long
@@ -987,8 +990,10 @@ pet_ranged_attk(struct monst *mtmp, boolean forced)
         } else {
             gb.bhitpos.x = mtmp->mx, gb.bhitpos.y = mtmp->my;
             gn.notonhead = FALSE;
-            ordered_attack(mtmp, mtarg);
+            if (ordered_attack(mtmp, mtarg))
+                set_ordered_attacker(mtmp);
             mstatus = mattackm(mtmp, mtarg);
+            set_ordered_attacker((struct monst *) 0);
 
             /* Shouldn't happen, really */
             if (mstatus & M_ATTK_AGR_DIED)
@@ -1222,8 +1227,10 @@ dog_move(
 
             gb.bhitpos.x = nx, gb.bhitpos.y = ny;
             gn.notonhead = mtmp2->mx != nx || mtmp2->my != ny;
-            ordered_attack(mtmp, mtmp2);
+            if (ordered_attack(mtmp, mtmp2))
+                set_ordered_attacker(mtmp);
             mstatus = mattackm(mtmp, mtmp2);
+            set_ordered_attacker((struct monst *) 0);
 
             /* aggressor (pet) died */
             if (mstatus & M_ATTK_AGR_DIED)

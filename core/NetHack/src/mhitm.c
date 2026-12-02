@@ -1091,15 +1091,7 @@ mdamagem(
                          || mattk->aatyp == AT_BITE)
                      && zombie_form(mdef->data) != NON_PM);
         nh3d_push_monster_killer(magr);
-        {
-            /* Polypiled: a pet set on it by the hero; see dogmove.c */
-            boolean blame = (mdef->mpetvictim && magr->mtame);
-            struct permonst *victim = mdef->data;
-
-            monkilled(mdef, "", (int) mattk->adtyp);
-            if (blame && DEADMONSTER(mdef))
-                pet_kill_blame(mdef, victim);
-        }
+        monkilled(mdef, "", (int) mattk->adtyp);
         nh3d_pop_monster_killer();
         gz.zombify = FALSE; /* reset */
         gm.mkcorpstat_norevive = FALSE;

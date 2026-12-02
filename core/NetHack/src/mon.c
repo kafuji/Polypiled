@@ -30,6 +30,9 @@ staticfn void peacefuls_respond(struct monst *);
 staticfn void wake_nearto_core(coordxy, coordxy, int, boolean);
 staticfn void kill_punish(struct monst *, struct permonst *);
 staticfn void kill_align(struct monst *, struct permonst *);
+staticfn void pet_kill_blame(struct monst *, struct permonst *);
+/* Polypiled: see set_ordered_attacker() */
+static struct monst *ordered_attacker = (struct monst *) 0;
 staticfn void m_restartcham(struct monst *);
 staticfn boolean restrap(struct monst *);
 staticfn int pick_animal(void);
@@ -3279,9 +3282,17 @@ corpse_chance(
 void
 mondied(struct monst *mdef)
 {
+    struct permonst *mptr = mdef->data;
+    /* Polypiled: killed by a pet's attack on the hero's orders */
+    boolean blame = (ordered_attacker && mdef != ordered_attacker
+                     && !mdef->mtame
+                     && (mdef->mpetvictim || mdef->mpeaceful));
+
     mondead(mdef);
     if (!DEADMONSTER(mdef))
         return; /* lifesaved */
+    if (blame)
+        pet_kill_blame(mdef, mptr);
 
     /* this assumes that the dead monster's map coordinates remain accurate */
     if (corpse_chance(mdef, (struct monst *) 0, FALSE)
@@ -3595,9 +3606,18 @@ kill_align(struct monst *mtmp, struct permonst *mdat)
     adjalign(mtmp->malign);
 }
 
-/* Polypiled: a pet the hero set on a peaceful monster has killed it; the
-   hero answers for it as if the hero had struck the blow */
+/* Polypiled: a pet acting on the hero's order to attack anyone; while its
+   attack is being carried out -- a bite, a breath weapon's ray, spit or a
+   thrown missile, all of which land within the attack -- any death it
+   causes among peacefuls, or among monsters it was set on, is the hero's */
 void
+set_ordered_attacker(struct monst *mtmp)
+{
+    ordered_attacker = mtmp;
+}
+
+/* the hero answers for mtmp's death as if the hero had struck the blow */
+staticfn void
 pet_kill_blame(struct monst *mtmp, struct permonst *mdat)
 {
     boolean was_moving = svc.context.mon_moving;
