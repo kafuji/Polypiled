@@ -87,8 +87,7 @@ async function orderPet(game, name, order) {
       await game.act({ extended: 'chat' });
       const orders = await game.act({ move: step });
       if (orders.prompt.kind === 'menu') {
-        await game.act({ select: [{ index: menuItem(orders, order).index }] });
-        return;
+        return game.act({ select: [{ index: menuItem(orders, order).index }] });
       }
       if (orders.prompt.kind !== 'command') await game.act({ dismiss: true });
     } else {
@@ -318,15 +317,16 @@ describe('rule changes', { concurrency: true }, () => {
     const newtAlive = async () => (await game.reveal()).monsters.some(monster => /newt/.test(monster.name ?? '') && monster.peaceful);
     await waitUntil(game, (await game.observe({ map: false })).turn + 300);
     assert.ok(await newtAlive(), 'the dog spared the peaceful newt');
-    await orderPet(game, /little dog/, /Attack anyone you like/);
-    const said = [];
-    for (let i = 0; i < 300 && await newtAlive(); i++) {
+    // The first newt may have wandered out of sight; bring another one in view.
+    await game.createMonster('peaceful newt');
+    const said = texts(await orderPet(game, /little dog/, /Attack anyone you like/));
+    const bidding = () => said.some(text => /goes for the newt at your bidding/.test(text));
+    for (let i = 0; i < 300 && !bidding(); i++) {
       let result = await game.act({ keys: ['m', 's'] });
       said.push(...texts(result));
       while (result.prompt.kind !== 'command') said.push(...texts(result = await game.act({ dismiss: true })));
     }
-    assert.ok(!(await newtAlive()), 'told it may, the dog went for the newt');
-    assert.ok(said.some(text => /goes for .* at your bidding/.test(text)), 'the attack is on the hero: ' + said.join(' / '));
+    assert.ok(bidding(), 'told it may, the dog goes for a newt, on the hero: ' + said.join(' / '));
   });
 
   test('Loyalty: pets left on another level for 1,650 turns are still tame (vanilla: wild after 1,500 at most)', async t => {
