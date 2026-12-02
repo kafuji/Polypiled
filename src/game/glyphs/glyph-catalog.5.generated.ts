@@ -8,7 +8,7 @@ export const GLYPH_CATALOG_META: GlyphCatalogMeta = {
   sourceJsPath: "public/nethack-5.js",
   sourceWasmPath: "public/nethack-5.wasm",
   sourceJsSha256: "b0206c31865ad97f6fc0f247ade326528b8edb7ad06da1caeca8eab5ab641f28",
-  sourceWasmSha256: "4e8a4f426ecb1a926bfd4c043530779f035214402cb2b955aefb35fa247f5294",
+  sourceWasmSha256: "c4c482aa4bfd427a48707c255c2ece2c1e3b285b69d5ad6d1ee6f5c7e772016a",
   maxGlyph: 9624,
   noGlyph: 9624,
 };
