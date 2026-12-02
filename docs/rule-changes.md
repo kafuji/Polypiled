@@ -627,6 +627,13 @@ of `struct edog`, so the save layout is unchanged.
 - **Fetch things for me / Stop fetching things.** While fetching, the pet
   picks things up and brings them to the hero as a well-trained pet does. It
   counts as having an apport of at least 12.
+- **Attack anyone you like / Leave peaceful folk alone.** By default a pet
+  no longer attacks peaceful monsters (shopkeepers, watchmen, priests,
+  peaceful gnomes and the like), neither in melee nor with breath or spit.
+  In vanilla it bites them whenever it feels strong enough. This order lets
+  it attack them again, and the second one takes that back. Conflict still
+  sets a pet on everyone.
+  (`spares_peaceful()` in `dogmove.c`)
 - **Take this.** This is offered only for pets that have hands and are
   neither animals nor mindless. The hero hands over an item. The pet puts
   it on if it can wear it; otherwise it keeps it and may wield it on its

@@ -309,7 +309,19 @@ describe('rule changes', { concurrency: true }, () => {
     const orders = await game.act({ move: step });
     assert.equal(orders.prompt.kind, 'menu');
     assert.equal(orders.prompt.text, 'What do you tell the little dog?');
-    assert.deepEqual(orders.prompt.items.map(entry => entry.text), ['Stay here.', 'Follow me.', 'Do as you please.', 'Fetch things for me.']);
+    assert.deepEqual(orders.prompt.items.map(entry => entry.text), ['Stay here.', 'Follow me.', 'Do as you please.', 'Fetch things for me.', 'Attack anyone you like.']);
+  });
+
+  test('Pet orders: a pet leaves peaceful monsters alone until told it may attack them (vanilla: it bites them)', async t => {
+    const { game } = await debugGame(t);
+    await game.createMonster('peaceful newt');
+    const newtAlive = async () => (await game.reveal()).monsters.some(monster => /newt/.test(monster.name ?? '') && monster.peaceful);
+    await waitUntil(game, (await game.observe({ map: false })).turn + 300);
+    assert.ok(await newtAlive(), 'the dog spared the peaceful newt');
+    await orderPet(game, /little dog/, /Attack anyone you like/);
+    const start = (await game.observe({ map: false })).turn;
+    for (let turn = start + 20; turn <= start + 600 && await newtAlive(); turn += 20) await waitUntil(game, turn);
+    assert.ok(!(await newtAlive()), 'told it may, the dog went for the newt');
   });
 
   test('Loyalty: pets left on another level for 1,650 turns are still tame (vanilla: wild after 1,500 at most)', async t => {
