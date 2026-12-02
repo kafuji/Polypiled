@@ -4,6 +4,7 @@ import type { FloorHere } from "../runtime/floor-here";
 import type { InventoryState } from "../runtime/inventory-state";
 import type { InventoryProcedureState } from "../game/engine/ui/inventory-procedures";
 import type {
+  GameMessageDamage,
   GameOverState,
   InfoMenuState,
   InventoryDialogState,
@@ -61,6 +62,8 @@ type GameStore = {
   gameMessages: string[];
   /** Game turn of each entry of `gameMessages` (same order); null when unknown. */
   gameMessageTurns: readonly (number | null)[];
+  /** Damage each entry of `gameMessages` stands for (same order); null for none. */
+  gameMessageDamage: readonly (GameMessageDamage | null)[];
   floatingMessages: FloatingMessage[];
   floatingMessageFadeDelayMs: number;
   floatingMessageFadeDurationMs: number;
@@ -91,7 +94,11 @@ type GameStore = {
   setUiBlockingVisible: (visible: boolean) => void;
   setStatusText: (text: string) => void;
   setConnectionStatus: (text: string, state: NethackConnectionState) => void;
-  setGameMessages: (messages: string[], turns?: readonly (number | null)[]) => void;
+  setGameMessages: (
+    messages: string[],
+    turns?: readonly (number | null)[],
+    damage?: readonly (GameMessageDamage | null)[],
+  ) => void;
   pushFloatingMessage: (message: string) => void;
   removeFloatingMessage: (id: number) => void;
   setFloatingMessageTiming: (delayMs: number, durationMs: number) => void;
@@ -128,6 +135,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
   connectionText: "Disconnected",
   gameMessages: [],
   gameMessageTurns: [],
+  gameMessageDamage: [],
   floatingMessages: [],
   floatingMessageFadeDelayMs: defaultFloatingMessageFadeDelayMs,
   floatingMessageFadeDurationMs: defaultFloatingMessageFadeDurationMs,
@@ -181,9 +189,14 @@ export const useGameStore = create<GameStore>((set, get) => ({
       connectionState: state,
     });
   },
-  setGameMessages: (messages, turns = []) => {
-    if (shallow(get().gameMessages, messages) && shallow(get().gameMessageTurns, turns)) return;
-    set({ gameMessages: messages, gameMessageTurns: turns });
+  setGameMessages: (messages, turns = [], damage = []) => {
+    const current = get();
+    if (
+      shallow(current.gameMessages, messages) &&
+      shallow(current.gameMessageTurns, turns) &&
+      shallow(current.gameMessageDamage, damage)
+    ) return;
+    set({ gameMessages: messages, gameMessageTurns: turns, gameMessageDamage: damage });
   },
   pushFloatingMessage: (message) => {
     const trimmed = (message || "").replace(/\s+/g, " ").trim();

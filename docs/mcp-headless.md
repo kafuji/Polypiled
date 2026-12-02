@@ -35,6 +35,10 @@ claude mcp add polypiled -- node scripts/mcp/headless-server.mjs
 
 ツールは `game` を省くと、最後に始めたゲームを対象にする。
 
+メッセージは `seq`、`turn`、`text` を持ち、ダメージを伴う行には `dealt`（主人公が与えた量）や `taken`（主人公が受けた量）が付く。
+与えたダメージはその攻撃のメッセージ（「You hit it!」「You kill it!」）に、受けたダメージは減る前のメッセージ（「It bites!」）に付く。
+付けるのは本体で、決め方は `core/NetHack/include/hack.h` の `nh3d_message_damage_*` にある。
+
 ### 行動（`act`）
 
 次のどれか1つを取る。

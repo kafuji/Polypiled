@@ -785,6 +785,23 @@ canvas {
   overflow-wrap: anywhere;
 }
 
+// Damage a line stands for, in the colors of the floating damage numbers.
+.nh3d-message-log-damage {
+  margin-left: 0.75ch;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  text-shadow: 0 0 2px rgba(0, 0, 0, 0.9);
+}
+
+.nh3d-message-log-damage-dealt {
+  color: #ffd447;
+}
+
+.nh3d-message-log-damage-taken {
+  color: #ff3a3a;
+}
+
 .top-left-ui #game-log {
   @extend %custom-scrollbar;
   // nh3d-plus: add the drag-resized extra width/height on top of the default.

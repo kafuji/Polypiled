@@ -1305,6 +1305,7 @@ class Nethack3DEngine implements Nethack3DEngineController {
       }
       case "text":
         if (this.systems.inputCommands.shouldSkipMobileFpsClickLookPromptMessageEvent(data.text)) {
+          this.systems.engineMessages.skipGameTextMessage();
           break;
         }
         this.systems.playerStatus.captureAutopickupStateFromMessage(data.text);
@@ -1325,11 +1326,16 @@ class Nethack3DEngine implements Nethack3DEngineController {
         this.systems.combatAttribution.captureDamageFromMessage(data.text);
         this.systems.lightField.captureMessage(data.text);
         this.systems.audioHapticsPlatform.backgroundMusic?.notifyGameMessage(data.text);
-        this.systems.engineMessages.addGameMessage(data.text);
+        this.systems.engineMessages.addGameTextMessage(data.text);
+        break;
+
+      case "message_damage":
+        this.systems.engineMessages.addDamageToLatestGameText(data.kind, data.amount);
         break;
 
       case "raw_print":
         if (this.systems.inputCommands.shouldSkipMobileFpsClickLookPromptMessageEvent(data.text)) {
+          this.systems.engineMessages.skipGameTextMessage();
           break;
         }
         this.systems.playerStatus.captureAutopickupStateFromMessage(data.text);
@@ -1350,7 +1356,7 @@ class Nethack3DEngine implements Nethack3DEngineController {
         this.systems.combatAttribution.captureDamageFromMessage(data.text);
         this.systems.lightField.captureMessage(data.text);
         this.systems.audioHapticsPlatform.backgroundMusic?.notifyGameMessage(data.text);
-        this.systems.engineMessages.addGameMessage(data.text);
+        this.systems.engineMessages.addGameTextMessage(data.text);
         break;
 
       case "menu_item":

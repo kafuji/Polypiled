@@ -271,6 +271,32 @@ describe('rule changes', { concurrency: true }, () => {
     assert.deepEqual(orders.prompt.items.map(entry => entry.text), ['Stay here.', 'Follow me.', 'Do as you please.', 'Fetch things for me.']);
   });
 
+  test('Damage in the log: the hit carries what the hero dealt, the blow what the hero took', async t => {
+    const { game } = await debugGame(t);
+    const steps = { '-1,-1': 'nw', '0,-1': 'n', '1,-1': 'ne', '-1,0': 'w', '1,0': 'e', '-1,1': 'sw', '0,1': 's', '1,1': 'se' };
+    const lines = [];
+    let result = await game.createMonster('hill orc');
+    for (let i = 0; i < 80 && !(lines.some(line => line.dealt) && lines.some(line => line.taken)); i++) {
+      if (result.prompt.kind === 'game_over') break;
+      const { hero, monsters } = await game.observe({ map: false });
+      const orc = monsters.find(monster => !monster.pet && /orc/.test(monster.name ?? ''));
+      const step = orc && steps[`${orc.x - hero.x},${orc.y - hero.y}`];
+      if (!orc) result = await game.createMonster('hill orc');
+      else result = await game.act(step ? { move: step } : { keys: ['s'] });
+      lines.push(...result.messages);
+      while (result.prompt.kind !== 'command' && result.prompt.kind !== 'game_over') {
+        result = await game.act({ dismiss: true });
+        lines.push(...result.messages);
+      }
+    }
+    const dealt = lines.filter(line => line.dealt);
+    const taken = lines.filter(line => line.taken);
+    assert.ok(dealt.length && taken.length, lines.map(line => line.text).join(' / '));
+    for (const line of dealt) assert.match(line.text, /^You (hit|kill|smite|destroy)/, `dealt ${line.dealt}: ${line.text}`);
+    for (const line of taken) assert.match(line.text, /orc/, `taken ${line.taken}: ${line.text}`);
+    for (const line of lines.filter(line => /\bmiss/.test(line.text))) assert.ok(!line.dealt && !line.taken, line.text);
+  });
+
   test('Sokoban: nothing that stays put, and no mimics, in any seed', async t => {
     const staysPut = /\b(mold|blue jelly|spotted jelly|mimic|piercer|trapper|lurker above)\b/;
     await Promise.all([1, 2, 3, 4].map(async seed => {

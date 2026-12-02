@@ -75,7 +75,13 @@ putmesg(const char *line)
     if ((gp.pline_flags & SUPPRESS_HISTORY) != 0
         && (windowprocs.wincap2 & WC2_SUPPRESS_HIST) != 0)
         attr |= ATR_NOHISTORY;
+#ifdef SHIM_GRAPHICS
+    nh3d_message_damage_before_message(); /* Polypiled */
+#endif
     putstr(WIN_MESSAGE, attr, line);
+#ifdef SHIM_GRAPHICS
+    nh3d_message_damage_after_message(); /* Polypiled */
+#endif
     SoundSpeak(line);
 }
 
@@ -238,7 +244,15 @@ vpline(const char *line, va_list the_args)
        via debugpline() in the interface code) */
     if (in_pline++ || !iflags.window_inited) {
         /* [we should probably be using raw_printf("\n%s", line) here] */
+#ifdef SHIM_GRAPHICS
+        /* Polypiled: the shim never sets window_inited, so this is where
+           its messages go out */
+        nh3d_message_damage_before_message();
+#endif
         raw_print(line);
+#ifdef SHIM_GRAPHICS
+        nh3d_message_damage_after_message();
+#endif
         iflags.last_msg = PLNMSG_UNKNOWN;
         goto pline_done;
     }

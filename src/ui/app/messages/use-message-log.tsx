@@ -8,6 +8,7 @@ import {
 } from "react";
 import { useGameStore } from "../../../state/gameStore";
 import type {
+  GameMessageDamage,
   Nh3dClientOptions
 } from "../../../game/ui-types";
 import type * as React from "react";
@@ -108,6 +109,7 @@ export function useMessageLogView(dependencies: UseMessageLogViewDependencies) {
   } = dependencies;
 
   const gameMessageTurns = useGameStore((state) => state.gameMessageTurns);
+  const gameMessageDamage = useGameStore((state) => state.gameMessageDamage);
 
   const gameMessageLog =
     clientOptions.liveMessageLog ? (
@@ -122,6 +124,7 @@ export function useMessageLogView(dependencies: UseMessageLogViewDependencies) {
         }
         messages={gameMessages}
         turns={gameMessageTurns}
+        damage={gameMessageDamage}
       />
     ) : null;
 
@@ -154,10 +157,29 @@ interface MessageLogScrollProps {
   readonly messages: readonly string[];
   /** Turn of each entry of `messages` (same order). */
   readonly turns: readonly (number | null)[];
+  /** Damage each entry of `messages` stands for (same order). */
+  readonly damage: readonly (GameMessageDamage | null)[];
+}
+
+/** Damage after a log line: dealt as is, taken with a minus sign, colored like the floating numbers. */
+function MessageDamage({ damage }: { damage: GameMessageDamage | null }): JSX.Element | null {
+  if (!damage || (damage.dealt <= 0 && damage.taken <= 0)) {
+    return null;
+  }
+  return (
+    <>
+      {damage.dealt > 0 ? (
+        <span className="nh3d-message-log-damage nh3d-message-log-damage-dealt">{damage.dealt}</span>
+      ) : null}
+      {damage.taken > 0 ? (
+        <span className="nh3d-message-log-damage nh3d-message-log-damage-taken">{`−${damage.taken}`}</span>
+      ) : null}
+    </>
+  );
 }
 
 /** Message log, oldest at the top and each new line added at the bottom. */
-function MessageLogScroll({ closeButton, messages, turns }: MessageLogScrollProps) {
+function MessageLogScroll({ closeButton, messages, turns, damage }: MessageLogScrollProps) {
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const stickToBottomRef = useRef(true);
 
@@ -205,7 +227,10 @@ function MessageLogScroll({ closeButton, messages, turns }: MessageLogScrollProp
         key={`${index}-${message}`}
       >
         <span className="nh3d-message-log-turn">{turnStarts ? turn : ""}</span>
-        <span className="nh3d-message-log-text"><GameMessageText message={message} /></span>
+        <span className="nh3d-message-log-text">
+          <GameMessageText message={message} />
+          <MessageDamage damage={damage[index] ?? null} />
+        </span>
       </div>,
     );
   }

@@ -332,6 +332,9 @@ class LocalNetHackRuntime {
       case "shim_combat_feedback":
         return this.systems.mapCallbacks.handleShimCombatFeedback(args);
 
+      case "shim_message_damage":
+        return this.systems.messages.handleShimMessageDamage(args);
+
       case "shim_hero_blow":
         return this.systems.mapCallbacks.handleShimHeroBlow(args);
 
