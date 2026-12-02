@@ -158,12 +158,95 @@ nh3d_note_monster_attack(struct monst *attacker, struct monst *target)
 #define NH3D_COMBAT_HERO_MISSED 2
 #define NH3D_COMBAT_HERO_DODGED 3
 
+/* Polypiled: damage for the message log; see hack.h */
+#define NH3D_MESSAGE_DAMAGE_DEALT 1
+#define NH3D_MESSAGE_DAMAGE_TAKEN 2
+
+static long nh3d_message_count = 0;   /* messages put out so far */
+static long nh3d_message_mark = 0;    /* the count when this action began */
+static int nh3d_pending_dealt = 0;    /* dealt, waiting for its message */
+static int nh3d_hp_seen = -1;         /* hit points at the last message */
+static boolean nh3d_hp_seen_polyd = FALSE;
+
+staticfn void nh3d_tag_message_damage(int, int);
+staticfn void nh3d_settle_damage_taken(void);
+staticfn void nh3d_settle_damage_dealt(void);
+
+/* the newest message (this action's) shows `amount` dealt or taken */
+staticfn void
+nh3d_tag_message_damage(int kind, int amount)
+{
+    if (amount <= 0 || nh3d_message_count <= nh3d_message_mark)
+        return;
+    nh3d_queue_shim_notification("shim_message_damage", kind, amount, 0, 0);
+}
+
+/* hit points lost since the last message are what that message cost */
+staticfn void
+nh3d_settle_damage_taken(void)
+{
+    int hp = Upolyd ? u.mh : u.uhp;
+
+    if (nh3d_hp_seen >= 0 && nh3d_hp_seen_polyd == (Upolyd ? TRUE : FALSE)
+        && hp < nh3d_hp_seen)
+        nh3d_tag_message_damage(NH3D_MESSAGE_DAMAGE_TAKEN, nh3d_hp_seen - hp);
+    nh3d_hp_seen = hp;
+    nh3d_hp_seen_polyd = Upolyd ? TRUE : FALSE;
+}
+
+/* a blow whose message never came (it came first, or there was none)
+   goes on the newest message of the hero's action */
+staticfn void
+nh3d_settle_damage_dealt(void)
+{
+    nh3d_tag_message_damage(NH3D_MESSAGE_DAMAGE_DEALT, nh3d_pending_dealt);
+    nh3d_pending_dealt = 0;
+}
+
+void
+nh3d_message_damage_reset(void)
+{
+    nh3d_message_mark = nh3d_message_count;
+    nh3d_pending_dealt = 0;
+    nh3d_hp_seen = -1;
+}
+
+void
+nh3d_message_damage_before_message(void)
+{
+    nh3d_settle_damage_taken();
+}
+
+void
+nh3d_message_damage_after_message(void)
+{
+    ++nh3d_message_count;
+    if (nh3d_pending_dealt > 0)
+        nh3d_settle_damage_dealt();
+}
+
+void
+nh3d_message_damage_hero_done(void)
+{
+    nh3d_settle_damage_dealt();
+}
+
+void
+nh3d_message_damage_command(void)
+{
+    nh3d_settle_damage_taken();
+    nh3d_settle_damage_dealt();
+    nh3d_message_mark = nh3d_message_count;
+}
+
 void
 nh3d_hero_hit(struct monst *mon, int dmg, boolean contact)
 {
     if (!mon || (!contact && !canseemon(mon)))
         return;
     nh3d_note_engagement(TRUE);
+    if (dmg > 0)
+        nh3d_pending_dealt += dmg;
     nh3d_queue_shim_notification("shim_combat_feedback",
                                  NH3D_COMBAT_HERO_HIT, mon->mx, mon->my,
                                  max(dmg, 0));

@@ -567,6 +567,18 @@ enum hmon_atkmode_types {
 extern void nh3d_hero_hit(struct monst *, int, boolean);
 extern void nh3d_hero_missed(struct monst *, boolean);
 extern void nh3d_hero_dodged(void);
+/* Polypiled: the damage each message stands for, for the shell's message
+   log (win/shim/winshim.c).  Damage the hero deals goes on the message that
+   follows the blow ("You hit it!", "You kill it!"), or on the newest message
+   of the hero's action when none follows before the monsters move.  Hit
+   points the hero loses go on the message before the loss ("It bites!"),
+   whatever the cause.  A message gets a number only when it was put out
+   during the action that did the damage. */
+extern void nh3d_message_damage_reset(void);
+extern void nh3d_message_damage_before_message(void);
+extern void nh3d_message_damage_after_message(void);
+extern void nh3d_message_damage_hero_done(void);
+extern void nh3d_message_damage_command(void);
 /* Polypiled: each melee blow the hero strikes, with the hand it came from
    (off_hand: the second blow of two-weapon combat or a double punch) and
    whether it connected, so the shell can swing the right weapon */

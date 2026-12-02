@@ -75,7 +75,13 @@ putmesg(const char *line)
     if ((gp.pline_flags & SUPPRESS_HISTORY) != 0
         && (windowprocs.wincap2 & WC2_SUPPRESS_HIST) != 0)
         attr |= ATR_NOHISTORY;
+#ifdef SHIM_GRAPHICS
+    nh3d_message_damage_before_message(); /* Polypiled */
+#endif
     putstr(WIN_MESSAGE, attr, line);
+#ifdef SHIM_GRAPHICS
+    nh3d_message_damage_after_message(); /* Polypiled */
+#endif
     SoundSpeak(line);
 }
 

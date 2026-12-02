@@ -82,7 +82,8 @@ export type AgentPrompt =
   | { kind: "game_over" }
   | { kind: "none" };
 
-export interface AgentMessage { seq: number; turn: number | null; text: string }
+/** A message; `dealt` and `taken` are the damage it stands for (dealt by the hero, taken by the hero), when any. */
+export interface AgentMessage { seq: number; turn: number | null; text: string; dealt?: number; taken?: number }
 
 export interface AgentMonster {
   x: number; y: number; name: string | null; sense: string;
@@ -151,6 +152,8 @@ export class AgentSession {
   private positionCursor: { x: number; y: number } | null = null;
   private lastMessageText: string | null = null;
   private readonly messages: AgentMessage[] = [];
+  /** The newest line of the game's message window, which damage numbers go on. */
+  private latestTextMessage: AgentMessage | null = null;
   private nextMessageSeq = 0;
   private readSeq = 0;
   private status: Record<string, string> = {};
@@ -236,8 +239,13 @@ export class AgentSession {
         if (!this.coreMarksPositions && Number.isSafeInteger(event.x) && Number.isSafeInteger(event.y)) this.positionCursor = { x: event.x as number, y: event.y as number };
         break;
       case "text":
+        this.latestTextMessage = this.addMessage(event.text);
+        break;
       case "raw_print":
         this.addMessage(event.text);
+        break;
+      case "message_damage":
+        this.addMessageDamage(event.kind, event.amount);
         break;
       case "status_update":
         this.observeStatus(event);
@@ -300,16 +308,24 @@ export class AgentSession {
     return this.gameOver ?? { over: false, complete: false, score: null, deathMessage: null, lines: [] };
   }
 
-  private addMessage(text: unknown): void {
-    if (typeof text !== "string") return;
+  private addMessage(text: unknown): AgentMessage | null {
+    if (typeof text !== "string") return null;
     // While a position action moves the cursor, the game describes each
     // square it passes (autodescribe); those are not news.
-    if (this.movingCursor && this.corePositionActive) return;
+    if (this.movingCursor && this.corePositionActive) return null;
     const trimmed = text.replace(/\s+$/, "");
-    if (!trimmed) return;
+    if (!trimmed) return null;
     this.lastMessageText = trimmed;
-    this.messages.push({ seq: ++this.nextMessageSeq, turn: this.currentTurn(), text: trimmed });
+    const message: AgentMessage = { seq: ++this.nextMessageSeq, turn: this.currentTurn(), text: trimmed };
+    this.messages.push(message);
     if (this.messages.length > 500) this.messages.shift();
+    return message;
+  }
+
+  private addMessageDamage(kind: unknown, amount: unknown): void {
+    const message = this.latestTextMessage;
+    if (!message || (kind !== "dealt" && kind !== "taken") || typeof amount !== "number" || !Number.isFinite(amount) || amount <= 0) return;
+    message[kind] = (message[kind] ?? 0) + Math.trunc(amount);
   }
 
   /** The status line's turn counter (the time option is always on); the knowledge frame only arrives when the map changes. */

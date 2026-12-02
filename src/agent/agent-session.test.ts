@@ -72,6 +72,23 @@ describe("AgentSession", () => {
     expect(session.observe({ map: false }).messages).toEqual([]);
   });
 
+  it("puts the core's damage numbers on the newest message-window line", () => {
+    const { session } = harness();
+    session.handle({ type: "message_damage", kind: "dealt", amount: 3 }); // nothing to go on yet
+    session.handle({ type: "text", text: "You hit the jackal!" });
+    session.handle({ type: "message_damage", kind: "dealt", amount: 7 });
+    session.handle({ type: "text", text: "The jackal bites!" });
+    session.handle({ type: "raw_print", text: "Autosaved." });
+    session.handle({ type: "message_damage", kind: "taken", amount: 2 });
+    session.handle({ type: "message_damage", kind: "taken", amount: 1 });
+    session.handle({ type: "message_damage", kind: "taken", amount: 0 });
+    expect(session.observe({ map: false }).messages.map(({ text, dealt, taken }) => ({ text, dealt, taken }))).toEqual([
+      { text: "You hit the jackal!", dealt: 7, taken: undefined },
+      { text: "The jackal bites!", dealt: undefined, taken: 3 },
+      { text: "Autosaved.", dealt: undefined, taken: undefined },
+    ]);
+  });
+
   it("tracks status fields, the turn, and strips glyph escapes", () => {
     const { session } = harness();
     session.handle({ type: "status_update", fieldName: "BL_GOLD", value: "\\G0BC30F2E:42" });

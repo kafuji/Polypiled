@@ -1964,6 +1964,7 @@ void nh3d_note_command_ready(void);
 void
 nh3d_note_command_ready(void)
 {
+    nh3d_message_damage_command(); /* the last action's numbers first */
     EM_ASM({
         globalThis.nethackGlobal = globalThis.nethackGlobal || {};
         if (!Array.isArray(globalThis.nethackGlobal.pendingShimNotifications)) {
