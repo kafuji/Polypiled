@@ -194,6 +194,7 @@ struct edog {
     Bitfield(omens, 2);       /* foocubus: warning signs shown so far */
     Bitfield(embrace, 2);     /* foocubus: EMBRACE_* stage under way */
     Bitfield(scorned, 1);     /* foocubus: the hero backed out */
+    Bitfield(brawl, 1);       /* told it may attack peacefuls too */
 };
 
 #define EMBRACE_NONE 0

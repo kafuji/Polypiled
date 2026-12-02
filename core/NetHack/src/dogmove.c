@@ -18,6 +18,7 @@ staticfn int dog_goal(struct monst *, struct edog *, int, int, int);
 staticfn struct monst *find_targ(struct monst *, int, int, int);
 staticfn int find_friends(struct monst *, struct monst *, int);
 staticfn struct monst *best_target(struct monst *, boolean);
+staticfn boolean spares_peaceful(struct monst *, struct monst *);
 staticfn long score_targ(struct monst *, struct monst *);
 staticfn boolean can_reach_location(struct monst *, coordxy, coordxy, coordxy,
                                   coordxy) NONNULLARG1;
@@ -757,6 +758,15 @@ find_friends(struct monst *mtmp, struct monst *mtarg, int maxdist)
     return 0;
 }
 
+/* Polypiled: a pet doesn't attack a peaceful monster -- shopkeepers,
+   watchmen, priests -- unless the hero has told it that it may */
+staticfn boolean
+spares_peaceful(struct monst *mtmp, struct monst *mtarg)
+{
+    return (boolean) (has_edog(mtmp) && !EDOG(mtmp)->brawl
+                      && mtarg->mpeaceful && !mtarg->mtame && !Conflict);
+}
+
 staticfn long
 score_targ(struct monst *mtmp, struct monst *mtarg)
 {
@@ -811,6 +821,9 @@ score_targ(struct monst *mtmp, struct monst *mtarg)
             score -= 3000L;
             return score;
         }
+        /* Polypiled: a pet leaves peacefuls alone unless told otherwise */
+        if (spares_peaceful(mtmp, mtarg))
+            return -5000L;
         /* Target hostile monsters in preference to peaceful ones */
         if (!mtarg->mpeaceful)
             score += 10;
@@ -1152,7 +1165,8 @@ dog_move(
                 || ((mtmp->mhp * 4 < mtmp->mhpmax
                      || mtmp2->data->msound == MS_GUARDIAN
                      || mtmp2->data->msound == MS_LEADER)
-                    && mtmp2->mpeaceful && !Conflict)) {
+                    && mtmp2->mpeaceful && !Conflict)
+                || spares_peaceful(mtmp, mtmp2)) {
                 continue;
             }
             if ((mtmp2->data == &mons[PM_FLOATING_EYE] && rn2(10)

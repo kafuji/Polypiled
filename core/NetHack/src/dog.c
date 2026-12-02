@@ -1561,6 +1561,11 @@ pet_orders(struct monst *mtmp)
     add_menu(win, &nul_glyphinfo, &any, 'g', 0, ATR_NONE, NO_COLOR,
              edog->fetch ? "Stop fetching things." : "Fetch things for me.",
              MENU_ITEMFLAGS_NONE);
+    any.a_int = 6;
+    add_menu(win, &nul_glyphinfo, &any, 'a', 0, ATR_NONE, NO_COLOR,
+             edog->brawl ? "Leave peaceful folk alone."
+                         : "Attack anyone you like.",
+             MENU_ITEMFLAGS_NONE);
     if (pet_takes_items(mtmp)) {
         any.a_int = 5;
         add_menu(win, &nul_glyphinfo, &any, 't', 0, ATR_NONE, NO_COLOR,
@@ -1597,6 +1602,13 @@ pet_orders(struct monst *mtmp)
         break;
     case 5:
         pet_take_item(mtmp);
+        break;
+    case 6:
+        edog->brawl = !edog->brawl;
+        if (edog->brawl)
+            pline("%s looks eager for a fight.", Monnam(mtmp));
+        else
+            pline("%s settles down.", Monnam(mtmp));
         break;
     }
     return 1;
