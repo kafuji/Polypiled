@@ -52,6 +52,7 @@ import { ControllerSupportDialog } from "./app/controller/ControllerSupportDialo
 import { GlobalConfirmationDialog } from "./app/layout/GlobalConfirmationDialog";
 import { WikiLinkLayer } from "../plus/wiki-links/WikiLinkLayer";
 import { AgentPanel } from "../plus/agent/AgentPanel";
+import { PlusHud } from "../plus/hud/PlusHud";
 
 /** UI composition; feature hooks own state and behavior under ./app. */
 export default function App(): JSX.Element {
@@ -77,6 +78,7 @@ export default function App(): JSX.Element {
       <MobileMessageLog {...model.mobileMessageLog} />
       <FloatingMessages {...model.floatingMessages} />
       <StatusBar {...model.statusBar} />
+      <PlusHud {...model.plusHud} />
       <ClientOptionsDialog {...model.clientOptionsDialog} />
       <ResetClientOptionsDialog {...model.resetClientOptionsDialog} />
       <ControllerRemapDialog {...model.controllerRemapDialog} />

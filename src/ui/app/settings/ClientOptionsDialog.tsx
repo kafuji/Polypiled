@@ -1,6 +1,7 @@
 import { QuestWebXrSettings } from "../../../quest/webxr/QuestWebXrControls";
 import { ActionLayoutSettings } from "./ActionLayoutSettings";
 import { SaveGameSettings } from "./SaveGameSettings";
+import { AutopickupRulesSettings } from "../../../plus/hud/AutopickupRulesSettings";
 import { ClientOptionFontControl } from "./ClientOptionFontControl";
 import type { NethackRuntimeVersion } from "../../../runtime/types";
 import { isQuestApk } from "../../../quest/webxr/host";
@@ -224,6 +225,9 @@ export function ClientOptionsDialog({
             <div className="nh3d-options-list">
               {selectedClientOptionsTab.id === "saves" && isClientOptionsVisible ? (
                 <SaveGameSettings runtimeVersion={saveRuntimeVersion} gameActive={gameActive} />
+              ) : null}
+              {selectedClientOptionsTab.id === "controls" && isClientOptionsVisible ? (
+                <AutopickupRulesSettings gameActive={gameActive} />
               ) : null}
               {selectedClientOptionsTab.id === "updates" ? (<ClientOptionsUpdates
                 clientOptionsDraft={clientOptionsDraft}

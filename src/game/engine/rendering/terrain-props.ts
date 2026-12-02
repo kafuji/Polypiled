@@ -158,6 +158,24 @@ export function terrainPropSpecName(spec: TerrainPropSpec): string {
  * Turn about the vertical axis for a prop. Door models are built in a wall
  * running east-west; a door in a north-south wall is turned a quarter.
  */
+const DOOR_PIVOT_NAME = "nh3d-door-pivot";
+
+/**
+ * Polypiled: poses a door prop's leaf, 0 shut (along the south side of the
+ * cell) to 1 open (turned a quarter about the south-west hinge, along the
+ * west side). Returns false for props without a leaf.
+ */
+export function setDoorSwing(prop: THREE.Object3D, open: number): boolean {
+  const pivot = prop.getObjectByName(DOOR_PIVOT_NAME);
+  if (!pivot) return false;
+  const edge0 = Number(pivot.userData.doorEdge0) || 0;
+  const thickness = Number(pivot.userData.doorThickness) || 0;
+  const t = Math.max(0, Math.min(1, open));
+  pivot.rotation.z = (Math.PI / 2) * t;
+  pivot.position.set(edge0 + thickness * t, edge0, 0);
+  return true;
+}
+
 export function doorRotation(spec: TerrainPropSpec): number {
   return spec.door?.axis === "vertical" ? Math.PI / 2 : 0;
 }
@@ -628,18 +646,21 @@ export class TerrainPropModels {
     const height = DOOR_HEIGHT;
     const thickness = DOOR_THICKNESS;
     const edge0 = -width / 2;
+    // Polypiled: the leaf hangs on a pivot at the hinge so it can swing
+    // (EntityBillboards.updateDoorSwings); setDoorSwing places it.
     const geometry = new THREE.BoxGeometry(width, thickness, height);
-    if (state === "open") {
-      geometry.rotateZ(Math.PI / 2);
-      geometry.translate(edge0 + thickness / 2, 0, height / 2);
-    } else {
-      geometry.translate(0, edge0 + thickness / 2, height / 2);
-    }
+    geometry.translate(width / 2, thickness / 2, height / 2);
+    const pivot = new THREE.Group();
+    pivot.name = DOOR_PIVOT_NAME;
+    pivot.userData.doorEdge0 = edge0;
+    pivot.userData.doorThickness = thickness;
+    group.add(pivot);
     const face = this.material(surface("door", PLAIN, DOOR_FALLBACK));
     // The edges, mostly the top seen from above, are a dark wooden plank.
     const edge = this.material(surface("stairRiser", PLAIN, DOOR_EDGE));
     // BoxGeometry keeps one picture per face: the door art fills both faces.
-    this.addMesh(group, geometry, [edge, edge, face, face, edge, edge], 0);
+    this.addMesh(pivot, geometry, [edge, edge, face, face, edge, edge], 0);
+    setDoorSwing(group, state === "open" ? 1 : 0);
   }
 
   /**

@@ -27,9 +27,13 @@ import {
   doorRotation,
   TerrainPropModels,
   terrainPropSpecName,
+  setDoorSwing,
   type TerrainPropSpec,
 } from "./terrain-props";
 
+
+/** Polypiled: how long a door takes to swing open or shut. */
+const DOOR_SWING_MS = 320;
 export interface EntityBillboardsDependencies {
   readonly billboardShatter: Pick<
     BillboardShatter,
@@ -835,7 +839,13 @@ export class EntityBillboards {
   ): void {
     const name = terrainPropSpecName(spec);
     let prop = this.terrainProps.get(key);
+    // Polypiled: a door that changes between shut and open swings.
+    let swingFrom: number | null = null;
     if (prop && prop.userData.terrainPropName !== name) {
+      const before = prop.userData.doorState as string | undefined;
+      if (spec.kind === "door" && before && spec.door && before !== spec.door.state) {
+        swingFrom = before === "open" ? 1 : 0;
+      }
       this.removeTerrainProp(key);
       prop = undefined;
     }
@@ -850,6 +860,12 @@ export class EntityBillboards {
       );
       prop = this.terrainPropModels.build(spec);
       prop.userData.terrainPropName = name;
+      if (spec.door) prop.userData.doorState = spec.door.state;
+      if (swingFrom !== null && spec.door) {
+        const to = spec.door.state === "open" ? 1 : 0;
+        setDoorSwing(prop, swingFrom);
+        this.doorSwings.set(key, { prop, from: swingFrom, to, startMs: performance.now() });
+      }
       this.terrainProps.set(key, prop);
       this.dependencies.renderPipeline.scene.add(prop);
     }
@@ -864,7 +880,23 @@ export class EntityBillboards {
     prop.visible = !(isFpsPlayerTile && isRaisedTerrainPropKind(spec.kind));
   }
 
+  /** Polypiled: doors swinging open or shut, by prop key. */
+  private readonly doorSwings = new Map<string, { prop: THREE.Object3D; from: number; to: number; startMs: number }>();
+
+  /** Advances door swings; called once a frame. */
+  updateDoorSwings(nowMs: number = performance.now()): void {
+    if (this.doorSwings.size === 0) return;
+    for (const [key, swing] of this.doorSwings) {
+      const t = Math.min(1, (nowMs - swing.startMs) / DOOR_SWING_MS);
+      // Ease out with a small overshoot and settle, like a leaf hitting its stop.
+      const eased = t >= 1 ? 1 : 1 - Math.pow(1 - t, 3) + Math.sin(t * Math.PI) * 0.06;
+      setDoorSwing(swing.prop, swing.from + (swing.to - swing.from) * eased);
+      if (t >= 1) this.doorSwings.delete(key);
+    }
+  }
+
   removeTerrainProp(key: string): void {
+    this.doorSwings.delete(key);
     const prop = this.terrainProps.get(key);
     if (!prop) {
       return;

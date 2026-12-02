@@ -1891,6 +1891,14 @@ export function useAppModel() {
     monsterGlanceLabel: {
       hidden: isPauseMenuVisible,
     },
+    // Polypiled: banners, title cards and other HUD effects (src/plus/hud).
+    plusHud: {
+      active: !startup && !gameOverDialogShowsTombstone,
+      hidden: isPauseMenuVisible,
+      clientOptions,
+      playerStats,
+      playerStatusBadges,
+    },
     startupBackdrop: {
       startupMenuVisible,
       startupBuildLabelClickCount,

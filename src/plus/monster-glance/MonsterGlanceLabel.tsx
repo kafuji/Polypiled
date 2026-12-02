@@ -57,6 +57,20 @@ export function MonsterGlanceLabel({ hidden = false }: { readonly hidden?: boole
           <span className="nh3d-monster-glance-health">{healthLabels[monster.health][ja ? 1 : 0]}</span>
         </div>
       )}
+      {monster && (monster.flee || monster.fast) && (
+        <div className="nh3d-monster-glance-row is-traits">
+          {monster.flee && <span className="nh3d-monster-glance-trait is-flee">{ja ? "💨 逃走中" : "💨 Fleeing"}</span>}
+          {monster.fast && <span className="nh3d-monster-glance-trait is-fast">{ja ? "≫ 自分より速い" : "≫ Faster than you"}</span>}
+        </div>
+      )}
+      {monster?.hit && (
+        <div className="nh3d-monster-glance-row is-hit">
+          <span>{ja ? "命中" : "Hit"} {monster.hit.chance}%</span>
+          <span className="nh3d-monster-glance-damage">
+            {ja ? "ダメージ" : "Damage"} {monster.hit.min === monster.hit.max ? monster.hit.min : `${monster.hit.min}–${monster.hit.max}`}
+          </span>
+        </div>
+      )}
       {things.map((text) => (
         <div key={text} className="nh3d-monster-glance-row">
           {name(text)}

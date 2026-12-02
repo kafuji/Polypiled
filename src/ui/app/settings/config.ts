@@ -393,6 +393,31 @@ export const clientOptionsConfig: ClientOption[] = [
     type: "boolean",
   },
   {
+    key: "hudMessageBanners",
+    ...plusStrings.clientOptions.hudMessageBanners,
+    type: "boolean",
+  },
+  {
+    key: "hudLevelTitleCards",
+    ...plusStrings.clientOptions.hudLevelTitleCards,
+    type: "boolean",
+  },
+  {
+    key: "hudPlaceAtmosphere",
+    ...plusStrings.clientOptions.hudPlaceAtmosphere,
+    type: "boolean",
+  },
+  {
+    key: "hudLineOfFire",
+    ...plusStrings.clientOptions.hudLineOfFire,
+    type: "boolean",
+  },
+  {
+    key: "hudMonsterMoods",
+    ...plusStrings.clientOptions.hudMonsterMoods,
+    type: "boolean",
+  },
+  {
     key: "desktopMessageLogWindowScale",
     label: t.clientOptions.config.desktopMessageLogWindowScale.label,
     description:
@@ -632,6 +657,16 @@ export const clientOptionsConfig: ClientOption[] = [
     step: 0.05,
   },
   {
+    key: "hudFootsteps",
+    ...plusStrings.clientOptions.hudFootsteps,
+    type: "boolean",
+  },
+  {
+    key: "hudAmbientSound",
+    ...plusStrings.clientOptions.hudAmbientSound,
+    type: "boolean",
+  },
+  {
     key: "group-combat",
     label: t.clientOptions.config.groupCombat,
     type: "group",
@@ -659,6 +694,16 @@ export const clientOptionsConfig: ClientOption[] = [
     key: "tileShakeOnHit",
     label: t.clientOptions.config.tileShakeOnHit.label,
     description: t.clientOptions.config.tileShakeOnHit.description,
+    type: "boolean",
+  },
+  {
+    key: "hudImpactEffects",
+    ...plusStrings.clientOptions.hudImpactEffects,
+    type: "boolean",
+  },
+  {
+    key: "hudLowHpPulse",
+    ...plusStrings.clientOptions.hudLowHpPulse,
     type: "boolean",
   },
   {

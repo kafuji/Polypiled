@@ -77,6 +77,51 @@ const jaPlusTranslations: LocaleOverrides<TranslationDictionary> = {
       },
     },
     clientOptions: {
+      hudMessageBanners: {
+        label: "重要メッセージのバナー",
+        description:
+          "見落としやすい重大なメッセージ（石化・病気・レベル吸収・盗難など）を画面中央にも表示します。",
+      },
+      hudLevelTitleCards: {
+        label: "階のタイトルカード",
+        description:
+          "初めて訪れた階や特殊な階に着いたとき、階の名前を表示します。",
+      },
+      hudPlaceAtmosphere: {
+        label: "場所の雰囲気",
+        description:
+          "場所に応じて光の色調を変え、埃・火の粉・水滴などを漂わせます。",
+      },
+      hudLineOfFire: {
+        label: "射線プレビュー",
+        description:
+          "投げる・撃つ・杖を振る方向を選ぶ間、届く範囲と光線の跳ね返りを表示します。射線上にペットや友好的なモンスターがいると赤くなります。",
+      },
+      hudMonsterMoods: {
+        label: "モンスターの様子アイコン",
+        description:
+          "見えているモンスターの頭上に、逃走中・友好的・自分より速いといった様子を小さなアイコンで表示します。",
+      },
+      hudImpactEffects: {
+        label: "手応えの演出",
+        description:
+          "大ダメージやとどめの瞬間に、短いヒットストップと軽いカメラの揺れを入れます。",
+      },
+      hudLowHpPulse: {
+        label: "HP 低下の警告",
+        description:
+          "HP が少ない間、画面の縁が赤く脈打ちます。",
+      },
+      hudFootsteps: {
+        label: "足音",
+        description:
+          "石・土・水・草・氷で違う足音を鳴らします。",
+      },
+      hudAmbientSound: {
+        label: "環境音",
+        description:
+          "階のメッセージで分かること（水の流れ、玉座の間、蜂など）を背景の音として鳴らします。",
+      },
       portraitDialog: { label: "立ち絵ダイアログ", description: "会話や重要な出来事を立ち絵とともに表示します。画面クリック、Enter、Space、Escで進めます。" },
       wikiLinks: {
         label: "NetHackWiki リンク",
@@ -106,6 +151,7 @@ const jaPlusTranslations: LocaleOverrides<TranslationDictionary> = {
       experienceLevel: (level: number) => `経験レベル ${level}`,
     },
     contextActions: {
+      note: "メモを置く",
       pickup: "拾う",
       eat: "食べる",
       ascend: "上る (<)",

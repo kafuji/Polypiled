@@ -21,6 +21,7 @@ import {
 } from "../menus/mobile-actions";
 // nh3d-plus: drag-resizable desktop message log.
 import { ResizableDesktopLogPanel } from "../../../plus/ui/message-log/ResizableDesktopLogPanel";
+import { classifyImportantMessage } from "../../../plus/hud/important-messages";
 
 export interface UseMessageLogStyleDependencies {
   readonly clientOptions: Nh3dClientOptions;
@@ -221,13 +222,16 @@ function MessageLogScroll({ closeButton, messages, turns, damage }: MessageLogSc
     // Several lines from one turn show the number once, on the first of them.
     const turnStarts = turn !== null && turn !== previousTurn;
     previousTurn = turn;
+    // Polypiled: important messages carry an icon and a tint.
+    const important = classifyImportantMessage(message);
     lines.push(
       <div
-        className={`nh3d-message-log-line${turnStarts ? " nh3d-message-log-turn-start" : ""}`}
+        className={`nh3d-message-log-line${turnStarts ? " nh3d-message-log-turn-start" : ""}${important ? ` nh3d-message-log-important is-${important.kind}` : ""}`}
         key={`${index}-${message}`}
       >
         <span className="nh3d-message-log-turn">{turnStarts ? turn : ""}</span>
         <span className="nh3d-message-log-text">
+          {important ? <span className="nh3d-message-log-icon" aria-hidden="true">{important.icon}</span> : null}
           <GameMessageText message={message} />
           <MessageDamage damage={damage[index] ?? null} />
         </span>

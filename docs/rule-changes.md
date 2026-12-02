@@ -318,6 +318,25 @@ Some core changes serve Polypiled's own interface.
   kick, loot and untrap. The `number_pad` option is accepted but ignored and
   is not offered in the `O` menu, so the interface never has to follow a
   mode. (`initoptions_finish()` and `optfn_number_pad()` in `options.c`)
+- **Autopickup rules.** The interface's autopickup dialog replaces the
+  `autopickup`, `pickup_thrown` and `pickup_types` options and the
+  autopickup exceptions in one step, without taking a turn. It can also set
+  a weight limit: autopickup leaves anything heavier behind (gold is never
+  held back), unless an exception names it. The limit is not saved with the
+  game; the interface sends the rules again at the start of every game.
+  (`autopick_testobj()` in `pickup.c`, `win/shim/nh3d_knowledge.c`)
+- **What the hero can tell of a monster.** For the hover label, the core
+  reports for each monster the hero sees whether it is fleeing and whether
+  its kind is faster than the hero, and for a monster in reach the chance
+  that a melee blow lands and its damage range. The estimate uses only what
+  the hero knows: the kind's base armor class rather than worn armor, no
+  Luck, no unknown enchantment or blessing, no ring of increase accuracy.
+  It is a forecast; the real roll does not change. (`win/shim/nh3d_knowledge.c`)
+- **Level names.** The knowledge frames name more special levels (the
+  Oracle, Minetown, the Mines' end, the big room, Sokoban's top, the rogue
+  level, the mid-dungeon set pieces, the thieves' den, the quest goal, the
+  Wizard's fake towers and the demon lairs) for the interface's level title
+  cards. (`win/shim/nh3d_knowledge.c`)
 
 ## Overeating
 

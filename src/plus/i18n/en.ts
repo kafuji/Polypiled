@@ -2,6 +2,51 @@
 // these from src/plus/i18n/<locale>.ts and fall back to English otherwise.
 export const plusEn = {
   clientOptions: {
+    hudMessageBanners: {
+      label: "Important message banners",
+      description:
+        "Messages that are easy to miss but matter (stoning, illness, a level drained, a stolen item) also flash in the middle of the screen.",
+    },
+    hudLevelTitleCards: {
+      label: "Level title cards",
+      description:
+        "Show the name of a level the first time you arrive there, and of special levels.",
+    },
+    hudPlaceAtmosphere: {
+      label: "Place atmosphere",
+      description:
+        "Color the light and add drifting dust, embers or drips depending on where you are.",
+    },
+    hudLineOfFire: {
+      label: "Line-of-fire preview",
+      description:
+        "While choosing a direction to throw, fire or zap, show how far it reaches and where rays bounce. Pets and peaceful monsters in the line turn it red.",
+    },
+    hudMonsterMoods: {
+      label: "Monster mood icons",
+      description:
+        "Show small icons over monsters you see: fleeing, peaceful, or faster than you.",
+    },
+    hudImpactEffects: {
+      label: "Impact feel",
+      description:
+        "A short hit-stop and a light camera shake on big hits and kills.",
+    },
+    hudLowHpPulse: {
+      label: "Low HP warning",
+      description:
+        "The screen edge pulses red while your HP is low.",
+    },
+    hudFootsteps: {
+      label: "Footsteps",
+      description:
+        "Play footsteps that sound different on stone, earth, water, grass and ice.",
+    },
+    hudAmbientSound: {
+      label: "Ambient sound",
+      description:
+        "Play background sound for what the level’s messages tell you about: running water, a throne room, bees and so on.",
+    },
     portraitDialog: { label: "Portrait Dialog", description: "Pause for conversations and important encounters. Click the screen or press Enter, Space, or Esc to advance." },
     desktopMessageLogBackgroundOpacity: {
       label: "Desktop message log background opacity",
@@ -31,6 +76,7 @@ export const plusEn = {
     experienceLevel: (level: number) => `Experience Level ${level}`,
   },
   contextActions: {
+    note: "Pin a note",
     pickup: "Pick Up",
     eat: "Eat",
     ascend: "Ascend (<)",
