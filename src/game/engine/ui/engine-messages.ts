@@ -84,7 +84,7 @@ export class EngineMessages {
   gameMessageTurns: (number | null)[] = [];
   /** Damage each entry of `gameMessages` stands for (same order). */
   gameMessageDamage: (GameMessageDamage | null)[] = [];
-  /** Where the newest line of the game's message window sits in the log, if it is there. */
+  /** Where the newest game message (message window or raw print) sits in the log, if it is there. */
   private latestGameTextIndex: number | null = null;
 
   isLoggingEnabled(): boolean {
@@ -105,17 +105,17 @@ export class EngineMessages {
     this.addMessage(message, this.currentTurn());
   }
 
-  /** A line of the game's message window: the one damage numbers go on. */
+  /** A message of the game's (message window or raw print): the lines damage numbers go on. */
   addGameTextMessage(message: string): void {
     this.latestGameTextIndex = this.addMessage(message, this.currentTurn()) ? 0 : null;
   }
 
-  /** A line of the game's message window that the log leaves out. */
+  /** A message of the game's that the log leaves out. */
   skipGameTextMessage(): void {
     this.latestGameTextIndex = null;
   }
 
-  /** The newest message-window line stands for `amount` more damage dealt or taken. */
+  /** The newest game message stands for `amount` more damage dealt or taken. */
   addDamageToLatestGameText(kind: unknown, amount: unknown): void {
     const index = this.latestGameTextIndex;
     if (

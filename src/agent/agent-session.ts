@@ -152,7 +152,7 @@ export class AgentSession {
   private positionCursor: { x: number; y: number } | null = null;
   private lastMessageText: string | null = null;
   private readonly messages: AgentMessage[] = [];
-  /** The newest line of the game's message window, which damage numbers go on. */
+  /** The newest game message (message window or raw print), which damage numbers go on. */
   private latestTextMessage: AgentMessage | null = null;
   private nextMessageSeq = 0;
   private readSeq = 0;
@@ -239,11 +239,12 @@ export class AgentSession {
         if (!this.coreMarksPositions && Number.isSafeInteger(event.x) && Number.isSafeInteger(event.y)) this.positionCursor = { x: event.x as number, y: event.y as number };
         break;
       case "text":
-        this.latestTextMessage = this.addMessage(event.text);
-        break;
       case "raw_print":
-        this.addMessage(event.text);
+      {
+        const message = this.addMessage(event.text);
+        this.latestTextMessage = event.bold ? null : message; // bold raw prints are not game messages
         break;
+      }
       case "message_damage":
         this.addMessageDamage(event.kind, event.amount);
         break;

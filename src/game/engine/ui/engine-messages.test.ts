@@ -20,7 +20,7 @@ function fixture() {
 }
 
 describe("EngineMessages damage numbers", () => {
-  it("adds damage to the newest message-window line, past other log lines", () => {
+  it("adds damage to the newest game message, past client notices", () => {
     const { messages, published } = fixture();
     messages.addGameTextMessage("You hit the jackal!");
     messages.addDamageToLatestGameText("dealt", 7);

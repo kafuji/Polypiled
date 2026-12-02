@@ -74,7 +74,7 @@ export interface RuntimeMessagesDependencies {
 /** Text and raw-print callbacks, message history and game-over text routing. */
 export class RuntimeMessages {
   declare gameMessages: any[];
-  /** The newest message-window line went to the log (not quieted or captured). */
+  /** The newest game message (message window or raw print) went to the log. */
   latestMessageShown = false;
 
   constructor(private readonly deps: RuntimeMessagesDependencies) {
@@ -190,6 +190,7 @@ export class RuntimeMessages {
     }
 
     // Send raw print messages to the UI log
+    this.latestMessageShown = Boolean(normalizedRawText && !suppressContextualInfo);
     if (
       this.deps.coordinator.eventHandler &&
       normalizedRawText &&
@@ -205,6 +206,7 @@ export class RuntimeMessages {
 
   handleShimRawPrintBold(args) {
     const [rawBoldText] = args;
+    this.latestMessageShown = false; // not a message of the game's (pline)
     this.deps.coordinator.logRoutine(`RAW PRINT BOLD: "${rawBoldText}"`);
     const normalizedRawBoldText =
       this.deps.promptContext.normalizePromptContextMessage(rawBoldText);
