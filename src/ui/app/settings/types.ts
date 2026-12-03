@@ -168,6 +168,8 @@ export type ClientOptionToggleKey =
   | "hudLowHpPulse"
   | "hudPlaceAtmosphere"
   | "hudLineOfFire"
+  | "hudDeathRecap"
+  | "hudFirstTimeHints"
   | "hudMonsterMoods"
   | "hudFootsteps"
   | "hudAmbientSound"

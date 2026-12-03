@@ -66,6 +66,17 @@ const priceKinds: ReadonlySet<string> = new Set(["unpaid", "contents", "forSale"
 /** NetHack's default inv_order: $")[%?+!=/(*`0_ */
 export const defaultClassOrder: readonly number[] = [12, 5, 2, 3, 7, 9, 10, 8, 4, 11, 6, 13, 14, 15, 16, 17];
 
+export interface InventoryPriceId {
+  /** The appearance ("ZELGO MER", "swirly"). */
+  readonly look: string;
+  /** The price asked for one. */
+  readonly unit: number;
+  /** Object type names the price fits. */
+  readonly candidates: readonly string[];
+  /** Their base prices. */
+  readonly bases: readonly number[];
+}
+
 export interface InventoryObject {
   /** The game's object id (o_id): stable while the object exists, says nothing about its type. */
   readonly id: number;
@@ -112,6 +123,13 @@ export interface InventoryObject {
   readonly named: boolean;
   /** Present for anything that looks like a container. */
   readonly container: InventoryContainer | null;
+  /**
+   * Polypiled: identify by price. For an unidentified scroll, potion, ring,
+   * wand, amulet or spellbook with a shop price, the not-yet-identified types
+   * of its class that this price fits (worked out in the core from what the
+   * hero can see); absent otherwise and from older cores.
+   */
+  readonly priceId?: InventoryPriceId | null;
   /**
    * Added by the engine, not the core: the high-resolution pack's picture of
    * this tile when that pack is in use and has it.
@@ -185,6 +203,20 @@ function parsePrice(raw: Record<string, unknown>): Pick<InventoryObject, "price"
     : { price: null, priceKind: null };
 }
 
+function parsePriceId(raw: Record<string, unknown>): InventoryPriceId | null {
+  if (
+    typeof raw.priceLook !== "string" ||
+    !isInt(raw.priceUnit) ||
+    !Array.isArray(raw.priceIds) ||
+    !Array.isArray(raw.priceBases)
+  ) {
+    return null;
+  }
+  const candidates = raw.priceIds.filter((name): name is string => typeof name === "string");
+  const bases = raw.priceBases.filter((base): base is number => isInt(base));
+  return { look: raw.priceLook, unit: raw.priceUnit, candidates, bases };
+}
+
 function parseObject(raw: unknown, depth: number, carried = true): InventoryObject | null {
   if (!isRecord(raw) || !isInt(raw.id) || typeof raw.name !== "string" || !isInt(raw.glyph)) return null;
   const container = parseContainer(raw.container, depth);
@@ -223,6 +255,7 @@ function parseObject(raw: unknown, depth: number, carried = true): InventoryObje
     unpaid: raw.unpaid === true,
     named: raw.named === true,
     container,
+    priceId: parsePriceId(raw),
   };
 }
 

@@ -357,6 +357,8 @@ export type Nh3dClientOptions = {
   hudLowHpPulse: boolean;
   hudPlaceAtmosphere: boolean;
   hudLineOfFire: boolean;
+  hudDeathRecap: boolean;
+  hudFirstTimeHints: boolean;
   hudMonsterMoods: boolean;
   hudFootsteps: boolean;
   hudAmbientSound: boolean;
@@ -542,6 +544,8 @@ export const defaultNh3dClientOptions: Nh3dClientOptions = {
   hudLowHpPulse: true,
   hudPlaceAtmosphere: true,
   hudLineOfFire: true,
+  hudDeathRecap: true,
+  hudFirstTimeHints: true,
   hudMonsterMoods: true,
   hudFootsteps: true,
   hudAmbientSound: true,
@@ -1416,6 +1420,14 @@ export function normalizeNh3dClientOptions(
       typeof overrides?.hudLineOfFire === "boolean"
         ? overrides.hudLineOfFire
         : defaultNh3dClientOptions.hudLineOfFire,
+    hudDeathRecap:
+      typeof overrides?.hudDeathRecap === "boolean"
+        ? overrides.hudDeathRecap
+        : defaultNh3dClientOptions.hudDeathRecap,
+    hudFirstTimeHints:
+      typeof overrides?.hudFirstTimeHints === "boolean"
+        ? overrides.hudFirstTimeHints
+        : defaultNh3dClientOptions.hudFirstTimeHints,
     hudMonsterMoods:
       typeof overrides?.hudMonsterMoods === "boolean"
         ? overrides.hudMonsterMoods

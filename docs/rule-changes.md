@@ -338,6 +338,21 @@ Some core changes serve Polypiled's own interface.
   level, the mid-dungeon set pieces, the thieves' den, the quest goal, the
   Wizard's fake towers and the demon lairs) for the interface's level title
   cards. (`win/shim/nh3d_knowledge.c`)
+- **The adventure log.** The core sends the chronicle as `#chronicle`
+  shows it during play (no spoiler events), the conduct counters, and the
+  achievements, so the interface can show them during play. Vanilla hides
+  achievements until the game ends because some give things away; here only
+  those are held back: the Mines' End luckstone and the Sokoban prize (until
+  the game ends), and the Amulet of Yendor (until its type is known; the
+  chronicle entry for it likewise). (`win/shim/nh3d_knowledge.c`)
+- **Identify by price.** For an unidentified scroll, potion, ring, wand,
+  amulet or spellbook with a shop price, the core lists the not yet
+  identified types of its class that the price fits, worked out as a player
+  would: from the hero's Charisma, a touristy look, the shop being a black
+  market and the shopkeeper's surcharge, trying both ways what the hero
+  cannot tell (the one-in-four surcharge on unidentified goods, an
+  unidentified conical hat that may be a dunce cap). It changes no price.
+  (`win/shim/nh3d_knowledge.c`)
 
 ## Overeating
 

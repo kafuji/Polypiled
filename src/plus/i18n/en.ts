@@ -22,6 +22,16 @@ export const plusEn = {
       description:
         "While choosing a direction to throw, fire or zap, show how far it reaches and where rays bounce. Pets and peaceful monsters in the line turn it red.",
     },
+    hudDeathRecap: {
+      label: "Death recap",
+      description:
+        "After the hero dies, show the last turns' messages and what killed them. With an API key for the in-game agent, it can comment on where the game could have been turned around.",
+    },
+    hudFirstTimeHints: {
+      label: "First-time hints",
+      description:
+        "Show a one-line hint the first time you come across a fountain, altar, shop, locked door and the like. Each hint is shown once in this browser.",
+    },
     hudMonsterMoods: {
       label: "Monster mood icons",
       description:

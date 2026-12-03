@@ -35,6 +35,7 @@ import {
 import type { CharacterSheetData, CharacterSheetStat, CharacterCommandAction } from "../../modals/character-sheet";
 // nh3d-plus: quest texts after the other curated documents.
 import { translateQuestDocument } from "../../../i18n/quest-text";
+import { IntrinsicCluesPanel } from "../../../plus/hud/Journal"; // Polypiled
 
 
 export interface CharacterInfoDialogProps {
@@ -312,6 +313,9 @@ export function CharacterInfoDialog({
                     {renderCharacterCurrentAttributesPanel(
                       characterSheet.attributeLines,
                     )}
+
+                    {/* Polypiled: intrinsics read from messages (adventure log) */}
+                    <IntrinsicCluesPanel />
 
                     <section className="nh3d-character-panel nh3d-character-panel-actions">
                       <div className="nh3d-character-panel-title">

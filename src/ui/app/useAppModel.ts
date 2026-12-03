@@ -2297,6 +2297,7 @@ export function useAppModel() {
       newGamePromptYesButtonRef,
       dismissNewGamePromptUntilInteraction,
       newGamePromptNoButtonRef,
+      deathRecapEnabled: clientOptions.hudDeathRecap,
     },
     directionDialog: {
       directionQuestion,

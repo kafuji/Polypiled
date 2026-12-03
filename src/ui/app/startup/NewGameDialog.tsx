@@ -5,6 +5,7 @@ import {
   t
 } from "../shared/translations";
 import type { NewGamePromptState } from "../../../game/ui-types";
+import { DeathRecap } from "../../../plus/hud/DeathRecap"; // Polypiled
 
 
 export interface NewGameDialogProps {
@@ -18,6 +19,8 @@ export interface NewGameDialogProps {
   newGamePromptYesButtonRef: React.MutableRefObject<HTMLButtonElement | null>;
   dismissNewGamePromptUntilInteraction: () => void;
   newGamePromptNoButtonRef: React.MutableRefObject<HTMLButtonElement | null>;
+  /** Polypiled: show the death recap under the tombstone. */
+  deathRecapEnabled?: boolean;
 }
 
 export function NewGameDialog({
@@ -31,6 +34,7 @@ export function NewGameDialog({
   newGamePromptYesButtonRef,
   dismissNewGamePromptUntilInteraction,
   newGamePromptNoButtonRef,
+  deathRecapEnabled = false,
 }: NewGameDialogProps) {
   return (
     <AnimatedDialog
@@ -52,6 +56,7 @@ export function NewGameDialog({
           {gameOverTombstoneLines.join("\n")}
         </pre>
       ) : null}
+      {gameOverDialogShowsTombstone ? <DeathRecap enabled={deathRecapEnabled} /> : null}
       <div className="nh3d-menu-actions">
         <button
           className="nh3d-menu-action-button nh3d-menu-action-confirm"
