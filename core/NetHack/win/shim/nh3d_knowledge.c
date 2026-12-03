@@ -1576,7 +1576,7 @@ nh3d_json_price_ids(struct nh3d_json *js, struct obj *obj, long price)
     nh3d_json_raw(js, ",\"priceUnit\":");
     nh3d_json_int(js, unit);
     nh3d_json_raw(js, ",\"priceIds\":[");
-    for (otyp = svb.bases[obj->oclass];
+    for (otyp = svb.bases[(int) obj->oclass];
          otyp < NUM_OBJECTS && objects[otyp].oc_class == obj->oclass; otyp++) {
         long cost = (long) objects[otyp].oc_cost;
 
