@@ -97,6 +97,16 @@ const jaPlusTranslations: LocaleOverrides<TranslationDictionary> = {
         description:
           "投げる・撃つ・杖を振る方向を選ぶ間、届く範囲と光線の跳ね返りを表示します。射線上にペットや友好的なモンスターがいると赤くなります。",
       },
+      hudDeathRecap: {
+        label: "死亡時の振り返り",
+        description:
+          "主人公が死んだあと、最後の数ターンのメッセージと死因を表示します。ゲーム内エージェントの API キーを設定していれば、どこで立て直せたかを AI に講評してもらえます。",
+      },
+      hudFirstTimeHints: {
+        label: "はじめてのヒント",
+        description:
+          "泉・祭壇・店・鍵のかかった扉などに初めて出会ったとき、1行のヒントを出します。それぞれのヒントはこのブラウザで1回だけ出ます。",
+      },
       hudMonsterMoods: {
         label: "モンスターの様子アイコン",
         description:

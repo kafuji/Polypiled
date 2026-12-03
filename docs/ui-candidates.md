@@ -63,6 +63,28 @@ turned off in the options (Display, Combat and Sound tabs).
   barracks, swamps, the Oracle, shops and graveyards, from "You hear"
   messages, until the hero leaves the level.
 
+### Adventure log, hints and the death recap
+
+Shipped on the `claude/on-hold-ideas` branch.
+
+- **Adventure log (冒険記録).** The 📜 button under the overview's: the
+  chronicle as a timeline (core), achievements and conducts (core, with a
+  notice when an achievement is earned; achievements that would give an
+  item away are held back), intrinsic clues and price notes.
+  (`src/plus/hud/Journal.tsx`, `journal-store.ts`)
+- **Intrinsic clues.** Messages that come with an intrinsic ("You feel full
+  of hot air." → cold resistance) are kept per hero and summed up as
+  "likely" or "possibly lost"; the character screen lists the likely ones.
+- **Identify by price (core).** For unidentified goods priced in a shop, the
+  types the price fits; the notes narrow down as more prices are seen.
+- **First-time hints.** A one-line hint the first time the hero sees a
+  fountain, altar, throne, sink or grave, walks into a shop, meets a locked
+  door, or gets hungry, stoned, sick and so on; once per browser, can be
+  turned off. (`src/plus/hud/first-hints.ts`)
+- **Death recap.** Under the tombstone: the last 20 turns' messages with the
+  damage taken, and, with the in-game agent's API key, Claude's comment on
+  where the game could have been turned around. (`src/plus/hud/DeathRecap.tsx`)
+
 ## Accepted, not done
 
 - **Thrown objects in an arc.** The game already prints each square of a
@@ -81,25 +103,15 @@ turned off in the options (Display, Combat and Sound tabs).
 
 ## On hold
 
-To be looked at again once the accepted ideas above have shipped.
+Looked at again after the first round shipped, and still on hold.
 
-- **Identify by price.** Narrow down what an unidentified item can be from
-  the prices the hero has seen in shops.
-- **Intrinsics log.** Record messages that grant an intrinsic ("You feel
-  full of hot air") and list them on the character screen as "fire
-  resistance (likely)".
-- **Achievements and conducts.** 5.0's achievements and #conduct as an
-  illustrated list, with a notice when one is earned.
-- **Chronicle.** The core's chronicle as a timeline that can be opened during
-  play; the score screen already has a timeline.
-- **Death recap with the AI agent.** After death, show the last 20 or so
-  turns of messages and the cause, and let the built-in AI agent comment on
-  where the game could have been turned around.
-- **First-time hints.** A one-line hint the first time the hero meets a
-  fountain, altar, shop and so on; can be turned off.
 - **Daily seed.** Everyone plays the same seed for the day and compares
-  results through a share code.
-- **Shared bones.** Bones files from other players, online.
+  results through a share code. NetHack's random numbers drift apart with
+  every action and levels are made when first entered, so the same seed
+  only gives the same first level and starting kit; a fair race needs the
+  core's random number use reworked.
+- **Shared bones.** Bones files from other players, online. Needs a server,
+  cheat and abuse handling; far beyond a game that runs in the browser.
 
 ## Not taken
 

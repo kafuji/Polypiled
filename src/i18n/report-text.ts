@@ -287,7 +287,7 @@ const chronicleAchievements: Readonly<Record<string, string>> = {
   "rejected atheism with a prayer": "祈りによって無神論を捨てた", "rejected atheism by turning undead": "アンデッド退散によって無神論を捨てた",
   "ate for the first time (spinach)": "初めて物を食べた（ほうれん草）",
 };
-function translateChronicleEvent(event: string, locale: SupportedLocale): string | undefined {
+export function translateChronicleEvent(event: string, locale: SupportedLocale): string | undefined {
   const fixed = ownValue(chronicleAchievements, event);
   if (fixed !== undefined) return fixed;
   let m = /^(.+) the (lawful|neutral|chaotic) (?:(male|female|neuter) )?(\S+) (.+) entered the dungeon$/.exec(event);

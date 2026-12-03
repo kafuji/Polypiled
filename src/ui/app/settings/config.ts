@@ -413,6 +413,16 @@ export const clientOptionsConfig: ClientOption[] = [
     type: "boolean",
   },
   {
+    key: "hudDeathRecap",
+    ...plusStrings.clientOptions.hudDeathRecap,
+    type: "boolean",
+  },
+  {
+    key: "hudFirstTimeHints",
+    ...plusStrings.clientOptions.hudFirstTimeHints,
+    type: "boolean",
+  },
+  {
     key: "hudMonsterMoods",
     ...plusStrings.clientOptions.hudMonsterMoods,
     type: "boolean",

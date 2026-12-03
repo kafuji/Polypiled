@@ -42,6 +42,28 @@ function loadSettings(): StoredSettings {
   }
 }
 
+/**
+ * The saved agent settings with the player's API key, for asking the
+ * advisor from elsewhere (the death recap); null without a key.
+ */
+export function loadAdvisorSettings(locale: string): AgentSettings | null {
+  let apiKey = "";
+  try {
+    apiKey = localStorage.getItem(API_KEY_KEY) ?? "";
+  } catch {
+    return null;
+  }
+  if (!apiKey) return null;
+  const settings = loadSettings();
+  return {
+    apiKey,
+    model: settings.model,
+    effort: settings.effort,
+    budgetUsd: settings.budgetUsd,
+    language: languageNames[locale] ?? "English",
+  };
+}
+
 type LogEntry = { id: number; kind: "text" | "thinking" | "action" | "system"; text: string };
 
 function describeAction(action: AgentAction): string {

@@ -8,6 +8,7 @@ import { WorkerRuntimeBridge } from "../runtime";
 import { markPortraitAcknowledged, portraitSnapshot, releaseAcknowledgedPortrait, setPortrait } from "../plus/portrait-dialog/store";
 import { isFrameHeld, useHudStore } from "../plus/hud/hud-bus";
 import { recordAtlasFrame, resetAtlas } from "../plus/hud/level-atlas";
+import { recordCoreJournal, recordJournalInventory, recordJournalTurn, resetJournal } from "../plus/hud/journal-store";
 import { resetMonsterGlance, setGlancePointer, setGlancedMonsters, setGlancedSquares } from "../plus/monster-glance/store";
 import type { RuntimeEvent } from "../runtime";
 import { FmodRuntime } from "../audio";
@@ -968,6 +969,7 @@ class Nethack3DEngine implements Nethack3DEngineController {
             level: data.frame.level,
             monsters: data.frame.monsters,
           });
+          recordJournalTurn(data.frame.turn);
           const knowledge = this.systems.playerKnowledge;
           if (knowledge.available) {
             recordAtlasFrame(data.frame.level, data.frame.turn, data.frame.hero.x, data.frame.hero.y, (x, y) =>
@@ -998,7 +1000,12 @@ class Nethack3DEngine implements Nethack3DEngineController {
         if (data.inventory) {
           this.systems.menuPreviews.publishInventoryState(data.inventory);
           this.systems.promptDialogs.setInventoryStateAvailable(true);
+          recordJournalInventory(data.inventory);
         }
+        break;
+
+      case "journal":
+        recordCoreJournal(data.journal);
         break;
 
       case "monster_attack": {
@@ -1685,6 +1692,7 @@ class Nethack3DEngine implements Nethack3DEngineController {
         this.systems.playerKnowledge.reset();
         useHudStore.getState().bumpGameSerial();
         resetAtlas();
+        resetJournal();
         this.systems.engineState.uiAdapter.setFloorHere(null);
         resetMonsterGlance();
         this.systems.menuPreviews.publishInventoryState(null);

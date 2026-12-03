@@ -381,6 +381,14 @@ class LocalNetHackRuntime {
         return 0;
       }
 
+      // Polypiled: the chronicle, achievements and conducts (nh3d_knowledge.c).
+      case "shim_journal": {
+        let journal: unknown = null;
+        try { journal = JSON.parse(String(args[0])); } catch { /* malformed: report null */ }
+        if (journal !== null) this.emit({ type: "journal", journal });
+        return 0;
+      }
+
       case "shim_player_selection":
         console.log("NetHack player selection started");
         // TO-DO: Is it OK we ignore this?

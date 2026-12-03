@@ -13,7 +13,10 @@ import { levelKey, resolveLevelTitle, type LevelTitle } from "./level-titles";
 import { fixedProcedure } from "../../game/engine/ui/inventory-procedures";
 import { autopickupOperation, loadAutopickupRules } from "./autopickup-rules";
 import { DungeonOverview, DungeonOverviewButton, MapNoteRequestDialog } from "./DungeonOverview";
-import { setAtlasOwner } from "./level-atlas";
+import { featuresOf, setAtlasOwner, useAtlasStore } from "./level-atlas";
+import { AchievementNotices, JournalButton, JournalDialog } from "./Journal";
+import { recordJournalMessage, setJournalOwner } from "./journal-store";
+import { TERRAIN_HINTS, loadSeenHints, resolveMessageHint, saveSeenHints, type FirstHint } from "./first-hints";
 import "./hud.css";
 
 /**
@@ -48,6 +51,11 @@ export function PlusHud(props: PlusHudProps) {
       <DungeonOverviewButton />
       <DungeonOverview />
       <MapNoteRequestDialog />
+      <JournalSync name={props.playerStats.name} />
+      <JournalButton />
+      <JournalDialog />
+      <AchievementNotices />
+      {props.clientOptions.hudFirstTimeHints ? <FirstTimeHints /> : null}
       {props.clientOptions.hudImpactEffects ? <ImpactFeel maxHp={props.playerStats.maxHp} /> : null}
     </div>
   );
@@ -404,6 +412,78 @@ function StopReasonNote() {
   return (
     <div className={`nh3d-hud-stop-reason is-${reason.kind}`} key={reason.at}>
       <span aria-hidden="true">!</span> {text}
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+
+/** Keeps the adventure log under the hero's name and feeds it messages. */
+function JournalSync({ name }: { readonly name: string }) {
+  useEffect(() => {
+    if (name) setJournalOwner(name);
+  }, [name]);
+  useEffect(() => onHudMessage((text) => recordJournalMessage(text)), []);
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+
+/** One-line hints the first time the hero comes across something (first-hints.ts). */
+function FirstTimeHints() {
+  const { locale } = useI18n();
+  const seen = useRef<Set<string> | null>(null);
+  const [queue, setQueue] = useState<readonly FirstHint[]>([]);
+  const levels = useAtlasStore((state) => state.levels);
+  const currentKey = useAtlasStore((state) => state.currentKey);
+
+  const offer = (hint: FirstHint): void => {
+    const known = seen.current ?? (seen.current = loadSeenHints());
+    if (known.has(hint.id)) return;
+    known.add(hint.id);
+    saveSeenHints(known);
+    setQueue((current) => [...current, hint]);
+  };
+
+  useEffect(() => onHudMessage((text) => {
+    const hint = resolveMessageHint(text);
+    if (hint) offer(hint);
+  }), []);
+
+  // Terrain the hero has seen on this level.
+  const level = currentKey ? levels[currentKey] : undefined;
+  useEffect(() => {
+    if (!level) return;
+    const present = featuresOf(level);
+    for (const entry of TERRAIN_HINTS) {
+      if (present.includes(entry.terrain)) offer(entry.hint);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [level?.terrain]);
+
+  const hint = queue[0];
+  useEffect(() => {
+    if (!hint) return;
+    const timer = window.setTimeout(() => setQueue((current) => current.slice(1)), 9000);
+    return () => window.clearTimeout(timer);
+  }, [hint]);
+  if (!hint) return null;
+  const ja = locale === "ja";
+  return (
+    <div className="nh3d-hud-hint" role="status" key={hint.id}>
+      <span className="nh3d-hud-hint-icon" aria-hidden="true">{hint.icon}</span>
+      <span className="nh3d-hud-hint-text">
+        <span className="nh3d-hud-hint-label">{ja ? "ヒント" : "Hint"}</span>
+        {ja ? hint.ja : hint.en}
+      </span>
+      <button
+        type="button"
+        className="nh3d-hud-hint-close"
+        title={ja ? "閉じる（設定の「はじめてのヒント」で止められます）" : "Close (turn hints off with \"First-time hints\" in Options)"}
+        onClick={() => setQueue((current) => current.slice(1))}
+      >
+        ✕
+      </button>
     </div>
   );
 }

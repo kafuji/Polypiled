@@ -1466,6 +1466,142 @@ nh3d_label_name(struct obj *obj)
     return simpleonames(obj);
 }
 
+/*
+ * Polypiled: identify by price.  For an unidentified scroll, potion, ring,
+ * wand, amulet or spellbook with a shop price, the object types of its
+ * class whose base price could give that price.  Only what the hero can
+ * see goes in: their Charisma, a touristy look, the shop being a black
+ * market and the shopkeeper's surcharge.  What the hero cannot tell is
+ * tried both ways: the hidden one-in-four surcharge on unidentified goods,
+ * and whether an unidentified conical hat on the head is a dunce cap.
+ * Types the hero has already identified are not candidates.
+ */
+static long
+nh3d_price_quote(long base, boolean surcharge, boolean dunce,
+                 struct monst *shkp)
+{
+    long tmp = base ? base : 5L, multiplier = 1L, divisor = 1L;
+    int cha = ACURR(A_CHA);
+
+    if (surcharge)
+        multiplier *= 4L, divisor *= 3L;
+    if (dunce)
+        multiplier *= 4L, divisor *= 3L;
+    else if ((Role_if(PM_TOURIST) && u.ulevel < (MAXULEV / 2))
+             || (uarmu && !uarm && !uarmc))
+        multiplier *= 4L, divisor *= 3L;
+    if (cha > 18)
+        divisor *= 2L;
+    else if (cha == 18)
+        multiplier *= 2L, divisor *= 3L;
+    else if (cha >= 16)
+        multiplier *= 3L, divisor *= 4L;
+    else if (cha <= 5)
+        multiplier *= 2L;
+    else if (cha <= 7)
+        multiplier *= 3L, divisor *= 2L;
+    else if (cha <= 10)
+        multiplier *= 4L, divisor *= 3L;
+    if (shkp && has_eshk(shkp) && ESHK(shkp)->shoptype == FENCESHOP)
+        multiplier *= 2L;
+    tmp *= multiplier;
+    if (divisor > 1L) {
+        tmp *= 10L;
+        tmp /= divisor;
+        tmp += 5L;
+        tmp /= 10L;
+    }
+    if (tmp <= 0L)
+        tmp = 1L;
+    if (shkp && has_eshk(shkp) && ESHK(shkp)->surcharge)
+        tmp += (tmp + 2L) / 3L;
+    return tmp;
+}
+
+static boolean
+nh3d_price_fits(long base, long unit, struct monst *shkp)
+{
+    boolean maybe_dunce = FALSE, surely_dunce = FALSE;
+    int s, d;
+
+    if (uarmh && (uarmh->otyp == DUNCE_CAP || uarmh->otyp == CORNUTHAUM)) {
+        if (objects[uarmh->otyp].oc_name_known)
+            surely_dunce = (uarmh->otyp == DUNCE_CAP);
+        else
+            maybe_dunce = TRUE;
+    }
+    for (s = 0; s <= 1; s++)
+        for (d = 0; d <= 1; d++) {
+            boolean dunce = d ? TRUE : FALSE;
+
+            if (!maybe_dunce && dunce != surely_dunce)
+                continue;
+            if (nh3d_price_quote(base, s ? TRUE : FALSE, dunce, shkp) == unit)
+                return TRUE;
+        }
+    return FALSE;
+}
+
+static boolean
+nh3d_price_id_class(int oclass)
+{
+    return (oclass == SCROLL_CLASS || oclass == POTION_CLASS
+            || oclass == RING_CLASS || oclass == WAND_CLASS
+            || oclass == AMULET_CLASS || oclass == SPBOOK_CLASS);
+}
+
+static void
+nh3d_json_price_ids(struct nh3d_json *js, struct obj *obj, long price)
+{
+    struct monst *shkp;
+    long unit, bases[16];
+    int otyp, nbases = 0, i, named = 0;
+
+    if (!obj->dknown || objects[obj->otyp].oc_name_known
+        || !nh3d_price_id_class(obj->oclass) || obj->oartifact
+        || obj->otyp == AMULET_OF_YENDOR || obj->otyp == FAKE_AMULET_OF_YENDOR
+        || !OBJ_DESCR(objects[obj->otyp]) || obj->quan <= 0L
+        || price % obj->quan != 0L)
+        return;
+    if (!*u.ushops || !(shkp = shop_keeper(*u.ushops)) || !inhishop(shkp))
+        return;
+    unit = price / obj->quan;
+    /* the list is sent whether or not the object's own type is on it: a
+       cancelled wand or a bill from before Charisma changed fits nothing,
+       just as it would for a player working it out by hand, and holding
+       the list back would itself give that away */
+
+    nh3d_json_raw(js, ",\"priceLook\":");
+    nh3d_json_string(js, OBJ_DESCR(objects[obj->otyp]));
+    nh3d_json_raw(js, ",\"priceUnit\":");
+    nh3d_json_int(js, unit);
+    nh3d_json_raw(js, ",\"priceIds\":[");
+    for (otyp = svb.bases[obj->oclass];
+         otyp < NUM_OBJECTS && objects[otyp].oc_class == obj->oclass; otyp++) {
+        long cost = (long) objects[otyp].oc_cost;
+
+        if (!OBJ_NAME(objects[otyp]) || !OBJ_DESCR(objects[otyp])
+            || objects[otyp].oc_name_known
+            || otyp == AMULET_OF_YENDOR || otyp == FAKE_AMULET_OF_YENDOR
+            || !nh3d_price_fits(cost, unit, shkp))
+            continue;
+        if (named++)
+            nh3d_json_raw(js, ",");
+        nh3d_json_string(js, OBJ_NAME(objects[otyp]));
+        for (i = 0; i < nbases && bases[i] != cost; i++)
+            continue;
+        if (i == nbases && nbases < 16)
+            bases[nbases++] = cost;
+    }
+    nh3d_json_raw(js, "],\"priceBases\":[");
+    for (i = 0; i < nbases; i++) {
+        if (i)
+            nh3d_json_raw(js, ",");
+        nh3d_json_int(js, bases[i]);
+    }
+    nh3d_json_raw(js, "]");
+}
+
 /* what a shop asks for the object, as doname() and the floor listing
    quote it: "unpaid" (carried, not bought), "contents" (unpaid things
    inside), "forSale" (shop goods lying here) */
@@ -1492,6 +1628,8 @@ nh3d_json_inventory_price(struct nh3d_json *js, struct obj *obj)
         nh3d_json_int(js, price);
         nh3d_json_raw(js, ",\"priceKind\":");
         nh3d_json_string(js, kind);
+        if (!strcmp(kind, "unpaid") || !strcmp(kind, "forSale"))
+            nh3d_json_price_ids(js, obj, price); /* Polypiled */
     }
 }
 
@@ -1786,6 +1924,190 @@ nh3d_publish_inventory(boolean force)
             UTF8ToString($0),
         ]);
     }, nh3d_inventory_json);
+}
+
+/*
+ * Polypiled: the hero's journal for the shell's adventure log: the
+ * chronicle (#chronicle, as shown during play: no spoiler events), the
+ * achievements that give nothing away, and the conduct counters.  Sent as
+ * a JSON string (notification "shim_journal") whenever it changes.
+ *
+ * Achievements are hidden in play by vanilla because two of them name an
+ * item's type (the Mines' End luckstone, the Sokoban prize) and one tells
+ * the real Amulet from a fake; those three are left out here until the
+ * hero knows the type anyway (the prizes never, during play).
+ */
+
+#define NH3D_JOURNAL_BUFSZ 65536
+#define NH3D_JOURNAL_MAX_EVENTS 300
+
+static char nh3d_journal_json[NH3D_JOURNAL_BUFSZ];
+static unsigned long nh3d_journal_prev_hash;
+static size_t nh3d_journal_prev_len;
+static boolean nh3d_journal_have_prev;
+
+static boolean
+nh3d_amulet_known(void)
+{
+    return (boolean) objects[AMULET_OF_YENDOR].oc_name_known;
+}
+
+static boolean
+nh3d_journal_achievement_shown(int absidx)
+{
+    switch (absidx) {
+    case ACH_MINE_PRIZE:
+    case ACH_SOKO_PRIZE:
+        return FALSE;
+    case ACH_AMUL:
+        return nh3d_amulet_known();
+    case ACH_BLND:
+    case ACH_NUDE:
+        return FALSE; /* only recorded at the end */
+    default:
+        return absidx > 0 && absidx < N_ACH;
+    }
+}
+
+static void
+nh3d_build_journal(struct nh3d_json *js)
+{
+    int i, count = 0, skip, shown = 0;
+#ifdef CHRONICLE
+    struct gamelog_line *ll;
+#endif
+
+    nh3d_json_raw(js, "{\"turn\":");
+    nh3d_json_int(js, (long) svm.moves);
+
+    /* achievements, in the order they were recorded */
+    nh3d_json_raw(js, ",\"achievements\":[");
+    for (i = 0; i < N_ACH && u.uachieved[i]; i++) {
+        int achidx = u.uachieved[i], absidx = abs(achidx);
+
+        if (!nh3d_journal_achievement_shown(absidx))
+            continue;
+        if (shown++)
+            nh3d_json_raw(js, ",");
+        nh3d_json_raw(js, "{\"id\":");
+        nh3d_json_int(js, absidx);
+        if (absidx >= ACH_RNK1 && absidx <= ACH_RNK8) {
+            nh3d_json_raw(js, ",\"rank\":");
+            nh3d_json_string(js,
+                             rank_of(rank_to_xlev(absidx - (ACH_RNK1 - 1)),
+                                     Role_switch, (achidx < 0) ? TRUE : FALSE));
+        }
+        nh3d_json_raw(js, "}");
+    }
+    nh3d_json_raw(js, "]");
+
+    /* conduct counters (0 = still kept) */
+    nh3d_json_raw(js, ",\"conduct\":{\"food\":");
+    nh3d_json_int(js, u.uconduct.food);
+    nh3d_json_raw(js, ",\"unvegan\":");
+    nh3d_json_int(js, u.uconduct.unvegan);
+    nh3d_json_raw(js, ",\"unvegetarian\":");
+    nh3d_json_int(js, u.uconduct.unvegetarian);
+    nh3d_json_raw(js, ",\"gnostic\":");
+    nh3d_json_int(js, u.uconduct.gnostic);
+    nh3d_json_raw(js, ",\"weaphit\":");
+    nh3d_json_int(js, u.uconduct.weaphit);
+    nh3d_json_raw(js, ",\"killer\":");
+    nh3d_json_int(js, u.uconduct.killer);
+    nh3d_json_raw(js, ",\"literate\":");
+    nh3d_json_int(js, u.uconduct.literate);
+    nh3d_json_raw(js, ",\"polypiles\":");
+    nh3d_json_int(js, u.uconduct.polypiles);
+    nh3d_json_raw(js, ",\"polyselfs\":");
+    nh3d_json_int(js, u.uconduct.polyselfs);
+    nh3d_json_raw(js, ",\"wishes\":");
+    nh3d_json_int(js, u.uconduct.wishes);
+    nh3d_json_raw(js, ",\"wisharti\":");
+    nh3d_json_int(js, u.uconduct.wisharti);
+    nh3d_json_raw(js, ",\"sokocheat\":");
+    nh3d_json_int(js, u.uconduct.sokocheat);
+    nh3d_json_raw(js, ",\"pets\":");
+    nh3d_json_int(js, u.uconduct.pets);
+    nh3d_json_raw(js, ",\"genocides\":");
+    nh3d_json_int(js, (long) num_genocides());
+    nh3d_json_raw(js, ",\"blind\":");
+    nh3d_json_raw(js, u.uroleplay.blind ? "true" : "false");
+    nh3d_json_raw(js, ",\"nudist\":");
+    nh3d_json_raw(js, u.uroleplay.nudist ? "true" : "false");
+    nh3d_json_raw(js, "}");
+
+    /* the chronicle, newest NH3D_JOURNAL_MAX_EVENTS events */
+    nh3d_json_raw(js, ",\"events\":[");
+#ifdef CHRONICLE
+    for (ll = gg.gamelog; ll; ll = ll->next)
+        count++;
+    skip = count > NH3D_JOURNAL_MAX_EVENTS ? count - NH3D_JOURNAL_MAX_EVENTS
+                                           : 0;
+    shown = 0;
+    for (ll = gg.gamelog; ll; ll = ll->next) {
+        if (skip > 0) {
+            skip--;
+            continue;
+        }
+        if ((ll->flags & LL_SPOILER) != 0L && !wizard)
+            continue;
+        if (!nh3d_amulet_known() && strstri(ll->text, "Amulet of Yendor"))
+            continue;
+        if (shown++)
+            nh3d_json_raw(js, ",");
+        nh3d_json_raw(js, "{\"turn\":");
+        nh3d_json_int(js, ll->turn);
+        nh3d_json_raw(js, ",\"flags\":");
+        nh3d_json_int(js, ll->flags);
+        nh3d_json_raw(js, ",\"text\":");
+        nh3d_json_string(js, ll->text);
+        nh3d_json_raw(js, "}");
+    }
+#else
+    nhUse(count);
+    nhUse(skip);
+#endif
+    nh3d_json_raw(js, "]}");
+}
+
+static void
+nh3d_publish_journal(boolean force)
+{
+    struct nh3d_json js;
+    unsigned long hash;
+    const char *rest;
+    size_t rest_len;
+
+    js.buf = nh3d_journal_json;
+    js.len = 0;
+    js.cap = sizeof nh3d_journal_json;
+    js.overflow = FALSE;
+    nh3d_journal_json[0] = '\0';
+    nh3d_build_journal(&js);
+    if (js.overflow)
+        return;
+    /* the turn is not news by itself: compare what follows it */
+    rest = strchr(nh3d_journal_json, ',');
+    if (!rest)
+        return;
+    rest_len = strlen(rest);
+    hash = nh3d_hash(rest, rest_len);
+    if (!force && nh3d_journal_have_prev && hash == nh3d_journal_prev_hash
+        && rest_len == nh3d_journal_prev_len)
+        return;
+    nh3d_journal_prev_hash = hash;
+    nh3d_journal_prev_len = rest_len;
+    nh3d_journal_have_prev = TRUE;
+    EM_ASM({
+        globalThis.nethackGlobal = globalThis.nethackGlobal || {};
+        if (!Array.isArray(globalThis.nethackGlobal.pendingShimNotifications)) {
+            globalThis.nethackGlobal.pendingShimNotifications = [];
+        }
+        globalThis.nethackGlobal.pendingShimNotifications.push([
+            "shim_journal",
+            UTF8ToString($0),
+        ]);
+    }, nh3d_journal_json);
 }
 
 /*
@@ -2382,6 +2704,7 @@ nh3d_knowledge_publish(void)
     nh3d_publish_inventory(complete);
     nh3d_publish_monster_glance(complete); /* Polypiled */
     nh3d_publish_square_glance(complete);  /* Polypiled */
+    nh3d_publish_journal(complete);        /* Polypiled */
 
     nh3d_fill_hero(hero);
     nh3d_fill_level(level);
