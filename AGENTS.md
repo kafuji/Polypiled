@@ -1,0 +1,6 @@
+- Install dependencies with `npm i`, not `npm ci`, since the lockfile can be out of sync.
+- Type-check with `npm run check:tsc`, which runs two TypeScript configs.
+- Mark each change to the C source with a `Polypiled:` comment.
+- On Windows, build the Quest APK with `npm.cmd run quest:apk`.
+- Sync upstream by merging on a dedicated branch, not rebasing.
+- Keep `scripts/quest/webxr/*.sh` and `patch-gecko-paint.py` as LF line endings.
