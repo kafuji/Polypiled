@@ -210,6 +210,29 @@ export class HeadlessGame {
     return this.steps([{ keys: ["_"] }, { expect: "position", action: { position: { x, y } } }]);
   }
 
+  /**
+   * The files under the core's save directory, for exporting a saved game
+   * (after the save command) in the app's import format.
+   */
+  saveFiles(): Array<{ path: string; contents: string }> {
+    const fs = this.node.runtime.nethackModule?.FS;
+    if (!fs) throw new Error("The core's file system is not available");
+    const files: Array<{ path: string; contents: string }> = [];
+    const walk = (dir: string) => {
+      let entries: string[] = [];
+      try { entries = fs.readdir(dir); } catch { return; }
+      for (const entry of entries) {
+        if (entry === "." || entry === "..") continue;
+        const path = dir === "/" ? `/${entry}` : `${dir}/${entry}`;
+        const stat = fs.stat(path);
+        if (fs.isDir(stat.mode)) { if (!["/dev", "/proc", "/tmp", "/home"].includes(path)) walk(path); continue; }
+        files.push({ path, contents: Buffer.from(fs.readFile(path) as Uint8Array).toString("base64") });
+      }
+    };
+    walk("/");
+    return files;
+  }
+
   private requireDebug(what: string): void {
     if (this.setup.playmode !== "debug") throw new Error(`${what} needs a game in debug mode (playmode "debug")`);
   }

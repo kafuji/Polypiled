@@ -103,6 +103,8 @@ export async function startHeadlessGame(options = {}) {
     mapLevel: () => call("map", {}),
     // Any mode:
     travel: (x, y) => call("travel", { x, y }),
+    /** Every file in the core's file system, [{ path, contents (base64) }]: read the save after the S command. */
+    saveFiles: () => call("save_files", {}),
     close: async () => { failure ??= new Error("The game was closed"); await worker.terminate(); },
   };
   try {

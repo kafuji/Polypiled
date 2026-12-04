@@ -56,6 +56,7 @@
     "test:headless": "node --test scripts/headless/game-client.test.mjs scripts/headless/rules.test.mjs scripts/mcp/headless-server.test.mjs",
     "test:rules": "node --test scripts/headless/rules.test.mjs",
     "mcp:headless": "node scripts/mcp/headless-server.mjs",
+    "saves:make": "node scripts/headless/make-test-saves.mjs",
     "quest:webxr:wired": "node scripts/quest/webxr/wired-host.mjs",
     "quest:webxr:setup": "node scripts/quest/webxr/setup-dependencies.mjs",
     "quest:webxr:check": "node scripts/quest/webxr/prepare-gecko-runtime.mjs --check",
