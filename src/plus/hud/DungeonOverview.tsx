@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { PlusModal } from "../ui/PlusModal";
 import { useI18n } from "../../i18n";
 import { KnowledgeTerrain, isWallTerrain } from "../../runtime/knowledge";
 import { resolveLevelTitle } from "./level-titles";
@@ -118,21 +118,6 @@ export function DungeonOverview() {
   useEffect(() => {
     if (open) setSelected(currentKey);
   }, [open, currentKey]);
-  useEffect(() => {
-    if (!open) return;
-    // The overview is modal: keys do not reach the game while it is open.
-    const onKey = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null;
-      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA")) return;
-      event.stopPropagation();
-      if (event.key === "Escape") {
-        event.preventDefault();
-        setOverviewOpen(false);
-      }
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [open]);
 
   const groups = useMemo(() => {
     const byBranch = new Map<Branch, AtlasLevel[]>();
@@ -152,9 +137,9 @@ export function DungeonOverview() {
 
   if (!open) return null;
   const shown = (selected && levels[selected]) || (currentKey && levels[currentKey]) || null;
-  return createPortal(
-    <div className="nh3d-overview-backdrop" onPointerDown={(event) => event.target === event.currentTarget && setOverviewOpen(false)}>
-      <div className="nh3d-overview" role="dialog" aria-label={ja ? "ダンジョン全体マップ" : "Dungeon overview"}>
+  return (
+    <PlusModal id="overview" label={ja ? "ダンジョン全体マップ" : "Dungeon overview"} onClose={() => setOverviewOpen(false)}>
+      <div className="nh3d-overview">
         <div className="nh3d-overview-header">
           <span>🗺 {ja ? "ダンジョン全体マップ" : "Dungeon overview"}</span>
           <button type="button" className="nh3d-overview-close" onClick={() => setOverviewOpen(false)}>
@@ -195,8 +180,7 @@ export function DungeonOverview() {
           </div>
         </div>
       </div>
-    </div>,
-    document.body,
+    </PlusModal>
   );
 }
 
@@ -333,8 +317,8 @@ export function MapNoteRequestDialog() {
   }, [request]);
   if (!request) return null;
   const close = () => useAtlasStore.setState({ noteRequest: null });
-  return createPortal(
-    <div className="nh3d-overview-backdrop" onPointerDown={(event) => event.target === event.currentTarget && close()}>
+  return (
+    <PlusModal id="map-note" label={ja ? "メモを置く" : "Pin a note"} onClose={close} escapeClosesFromFields>
       <form
         className="nh3d-note-request"
         onSubmit={(event) => {
@@ -351,10 +335,6 @@ export function MapNoteRequestDialog() {
           value={draft}
           placeholder={ja ? "例: 呪われた鎧を置いた / 店の入口" : "e.g. cursed armor left here / shop door"}
           onChange={(event) => setDraft(event.currentTarget.value)}
-          onKeyDown={(event) => {
-            event.stopPropagation();
-            if (event.key === "Escape") close();
-          }}
         />
         <div className="nh3d-note-request-actions">
           <button type="submit">{ja ? "保存" : "Save"}</button>
@@ -374,7 +354,6 @@ export function MapNoteRequestDialog() {
           </button>
         </div>
       </form>
-    </div>,
-    document.body,
+    </PlusModal>
   );
 }

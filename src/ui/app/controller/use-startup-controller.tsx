@@ -36,6 +36,7 @@ import {
   startupControllerScrollSpeedPxPerSec,
   startupControllerSliderFastStepsPerSec
 } from "./binding-capture";
+import { isPlusModalOpen } from "../../../state/plus-modals";
 
 export interface UseStartupControllerDependencies {
   readonly loadingOverlayVisible: boolean;
@@ -248,7 +249,8 @@ export function useStartupController(dependencies: UseStartupControllerDependenc
         return;
       }
 
-      if ((!isDesktopGameRunning && !isMobileGameRunning) || hasGameplayOverlayOpen) {
+      // Polypiled: a client dialog (PlusModal) takes its own Escape.
+      if ((!isDesktopGameRunning && !isMobileGameRunning) || hasGameplayOverlayOpen || isPlusModalOpen()) {
         return;
       }
 

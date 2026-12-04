@@ -1,14 +1,53 @@
 /* Polypiled HUD layer (src/plus/hud). */
 
+/* The layer covers the play area (app.scss --nh3d-play-*), so 50% and the
+   right edge mean the map's centre and edge, not the window's. */
 .nh3d-hud-layer {
   position: fixed;
-  inset: 0;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  right: var(--nh3d-play-right, 0px);
   pointer-events: none;
-  z-index: 1450;
+  z-index: var(--nh3d-z-hud, 1450);
 }
 
 .nh3d-hud-layer.is-hidden {
   visibility: hidden;
+}
+
+/* The HUD clock stands still (hud-clock.ts); so do the fades it times. */
+.nh3d-hud-layer.is-paused *,
+.nh3d-hud-layer.is-paused *::before,
+.nh3d-hud-layer.is-paused *::after {
+  animation-play-state: paused !important;
+}
+
+/* ---- Lanes (notification-host.tsx) ---------------------------------- */
+
+.nh3d-hud-lane {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow: hidden;
+}
+
+.nh3d-hud-lane-top {
+  top: calc(var(--nh3d-play-top, 52px) + 12px);
+  left: 50%;
+  transform: translateX(-50%);
+  align-items: center;
+  width: min(640px, 92%);
+}
+
+.nh3d-hud-lane-right {
+  top: calc(var(--nh3d-minimap-bottom, 134px) + 10px);
+  right: 14px;
+  width: min(250px, 62vw);
+  /* Stops above the overview button at the middle of the right edge. */
+  max-height: calc(50% - var(--nh3d-minimap-bottom, 134px) - 40px);
+  justify-content: flex-end;
 }
 
 /* ---- Status badges -------------------------------------------------- */
@@ -31,7 +70,7 @@
 
 .nh3d-hud-badge-help {
   position: fixed;
-  z-index: 10000;
+  z-index: var(--nh3d-z-tooltip, 2700);
   max-width: 290px;
   padding: 8px 10px;
   border-radius: 8px;
@@ -126,17 +165,8 @@
 
 /* ---- Condition notices ---------------------------------------------- */
 
-.nh3d-hud-notices {
-  position: absolute;
-  right: 14px;
-  top: 30%;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  width: 250px;
-}
-
 .nh3d-hud-notice {
+  flex: none;
   padding: 8px 12px;
   border-radius: 8px;
   border-left: 4px solid #ffcc55;
@@ -286,7 +316,8 @@
 
 .nh3d-hud-enhance {
   position: absolute;
-  top: calc(var(--nh3d-safe-area-top, 0px) + 74px);
+  /* Under the minimap, not inside it; new-condition notices start below. */
+  top: calc(var(--nh3d-minimap-bottom, 134px) + 10px);
   right: 14px;
   pointer-events: auto;
   padding: 6px 12px;
@@ -423,7 +454,8 @@
 .nh3d-hud-stop-reason {
   position: absolute;
   left: 50%;
-  bottom: calc(var(--nh3d-safe-area-bottom, 0px) + 120px);
+  /* Above the floor panel when it is taller than the usual gap. */
+  bottom: max(calc(var(--nh3d-safe-area-bottom, 0px) + 120px), calc(var(--nh3d-floor-panel-top-inset, 0px) + 12px));
   transform: translateX(-50%);
   padding: 5px 14px;
   border-radius: 14px;
@@ -508,7 +540,7 @@
 
 /* Polypiled: dungeon overview (1-d) and map notes (1-e) */
 .nh3d-hud-overview-button {
-  position: fixed;
+  position: absolute;
   right: 14px;
   top: 50%;
   transform: translateY(-50%);
@@ -522,15 +554,6 @@
   cursor: pointer;
 }
 .nh3d-hud-overview-button:hover { background: rgba(60, 46, 20, 0.9); }
-.nh3d-overview-backdrop {
-  position: fixed;
-  inset: 0;
-  z-index: 1600;
-  background: rgba(0, 0, 0, 0.55);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
 .nh3d-overview {
   width: min(1240px, 96vw);
   max-height: 92vh;
@@ -647,7 +670,7 @@
 
 /* Polypiled: adventure log (5-a..d) */
 .nh3d-hud-journal-button {
-  position: fixed;
+  position: absolute;
   right: 14px;
   top: calc(50% + 48px);
   transform: translateY(-50%);
@@ -726,17 +749,8 @@
 .nh3d-journal-table td { padding: 5px 6px; border-top: 1px solid rgba(255, 255, 255, 0.07); vertical-align: top; }
 
 /* Polypiled: achievement notices (5-c) */
-.nh3d-hud-achievements {
-  position: absolute;
-  top: calc(var(--nh3d-safe-area-top, 0px) + 120px);
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  align-items: center;
-}
 .nh3d-hud-achievement {
+  flex: none;
   display: flex;
   gap: 10px;
   align-items: center;
@@ -760,7 +774,7 @@
 .nh3d-hud-hint {
   position: absolute;
   left: 50%;
-  bottom: calc(var(--nh3d-safe-area-bottom, 0px) + 150px);
+  bottom: max(calc(var(--nh3d-safe-area-bottom, 0px) + 150px), calc(var(--nh3d-floor-panel-top-inset, 0px) + 46px));
   transform: translateX(-50%);
   display: flex;
   gap: 10px;
@@ -771,13 +785,15 @@
   border: 1px solid rgba(140, 200, 255, 0.55);
   background: rgba(10, 22, 36, 0.9);
   color: #e3f1ff;
-  pointer-events: auto;
+  /* Only the close button takes clicks; the map under the card stays usable. */
+  pointer-events: none;
   animation: nh3d-hud-achievement-in 300ms ease-out;
 }
 .nh3d-hud-hint-icon { font-size: 22px; line-height: 1.2; }
 .nh3d-hud-hint-text { display: flex; flex-direction: column; gap: 2px; line-height: 1.45; }
 .nh3d-hud-hint-label { font-size: 0.75em; letter-spacing: 0.1em; color: #8cc8ff; }
 .nh3d-hud-hint-close {
+  pointer-events: auto;
   background: none;
   border: none;
   color: inherit;

@@ -32,6 +32,7 @@ import type { QuestionMenus } from "./question-menus";
 import type { TerminalRendering } from "../rendering/terminal-rendering";
 import type { WorldClassification } from "../world/world-classification";
 import type { TilesetAssets } from "../rendering/tileset-assets";
+import { trackElementEdge } from "../../helpers/track-element-edge";
 
 export interface MinimapDependencies {
   readonly tilesetAssets: Pick<TilesetAssets, "getWorldTileScaleX">;
@@ -186,6 +187,8 @@ export class Minimap {
       false,
     );
     document.body.appendChild(container);
+    // Polypiled: HUD pieces on the right edge line up under the minimap.
+    trackElementEdge(container, "--nh3d-minimap-bottom", (rect) => rect.bottom);
 
     this.minimapContainer = container;
     this.minimapCanvasContext = mapContext;

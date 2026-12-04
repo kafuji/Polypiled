@@ -27,6 +27,7 @@ import type { TileContextActions } from "../ui/tile-context-actions";
 import type { TouchInput } from "./touch-input";
 import { HeldSearch } from "./held-search";
 import { useGameStore } from "../../../state/gameStore";
+import { isPlusModalOpen } from "../../../state/plus-modals";
 
 export interface KeyboardInputDependencies {
   readonly audioHapticsPlatform: Pick<
@@ -394,6 +395,11 @@ export class KeyboardInput {
 
   handleKeyDown(event: KeyboardEvent): void {
     if (event.isComposing) {
+      return;
+    }
+    // Polypiled: a client dialog (PlusModal) owns the keyboard; its fields
+    // must still receive their keys, so no preventDefault here.
+    if (isPlusModalOpen()) {
       return;
     }
     if (this.dependencies.promptDialogs.isUiInputBlocked()) {

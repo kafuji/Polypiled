@@ -315,7 +315,7 @@ export function CharacterInfoDialog({
                     )}
 
                     {/* Polypiled: intrinsics read from messages (adventure log) */}
-                    <IntrinsicCluesPanel />
+                    <IntrinsicCluesPanel onOpenJournal={closeInfoMenuDialog} />
 
                     <section className="nh3d-character-panel nh3d-character-panel-actions">
                       <div className="nh3d-character-panel-title">

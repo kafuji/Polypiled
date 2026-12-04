@@ -3,6 +3,7 @@ import { silentInventoryRefreshCommand } from "../../../runtime/input/inventory-
 import { getTranslationStrings } from "../../../i18n/core";
 import { useGameStore } from "../../../state/gameStore";
 import { portraitSnapshot } from "../../../plus/portrait-dialog/store";
+import { isPlusModalOpen } from "../../../state/plus-modals";
 import type { InventoryDialogState, NethackConnectionState } from "../../ui-types";
 import type { InventoryDialogOptions } from "../shared/types";
 import type { DirectionPrompts } from "./direction-prompts";
@@ -232,7 +233,8 @@ export class PromptDialogs {
 
   isUiInputBlocked(): boolean {
     const { loadingVisible, uiBlockingVisible } = useGameStore.getState();
-    return loadingVisible || uiBlockingVisible || portraitSnapshot() !== null;
+    // Polypiled: the client's own dialogs (adventure log, overview, notes) too.
+    return loadingVisible || uiBlockingVisible || portraitSnapshot() !== null || isPlusModalOpen();
   }
 
   /**
@@ -548,7 +550,7 @@ export class PromptDialogs {
   }
 
   isAnyModalVisible(): boolean {
-    if (portraitSnapshot() || this.isInventoryScreenVisible) {
+    if (portraitSnapshot() || this.isInventoryScreenVisible || isPlusModalOpen()) {
       return true;
     }
     if (this.dependencies.extendedCommands.metaCommandModal?.classList.contains("is-visible")) {

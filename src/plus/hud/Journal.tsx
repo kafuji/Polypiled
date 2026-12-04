@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
+import { PlusModal } from "../ui/PlusModal";
+import { notify } from "./notification-host";
 import { useI18n } from "../../i18n";
 import type { SupportedLocale } from "../../i18n/core";
 import { presentGameMessage } from "../../i18n/message-presentation";
@@ -154,24 +155,10 @@ export function JournalDialog() {
   const open = useJournalStore((state) => state.open);
   const tab = useJournalStore((state) => state.tab);
 
-  useEffect(() => {
-    if (!open) return;
-    // Modal: keys do not reach the game while it is open.
-    const onKey = (event: KeyboardEvent) => {
-      event.stopPropagation();
-      if (event.key === "Escape") {
-        event.preventDefault();
-        setJournalOpen(false);
-      }
-    };
-    window.addEventListener("keydown", onKey, true);
-    return () => window.removeEventListener("keydown", onKey, true);
-  }, [open]);
-
   if (!open) return null;
-  return createPortal(
-    <div className="nh3d-overview-backdrop" onPointerDown={(event) => event.target === event.currentTarget && setJournalOpen(false)}>
-      <div className="nh3d-overview nh3d-journal" role="dialog" aria-label={ja ? "冒険記録" : "Adventure log"}>
+  return (
+    <PlusModal id="journal" label={ja ? "冒険記録" : "Adventure log"} onClose={() => setJournalOpen(false)}>
+      <div className="nh3d-overview nh3d-journal">
         <div className="nh3d-overview-header">
           <span>📜 {ja ? "冒険記録" : "Adventure log"}</span>
           <button type="button" className="nh3d-overview-close" onClick={() => setJournalOpen(false)}>
@@ -199,8 +186,7 @@ export function JournalDialog() {
           {tab === "prices" ? <PricesTab locale={locale} /> : null}
         </div>
       </div>
-    </div>,
-    document.body,
+    </PlusModal>
   );
 }
 
@@ -415,20 +401,11 @@ function PricesTab({ locale }: { locale: SupportedLocale }) {
 
 // ---------------------------------------------------------------------------
 
-interface AchievementNoticeEntry {
-  readonly id: number;
-  readonly icon: string;
-  readonly text: string;
-}
-
-let nextAchievementNoticeId = 1;
-
-/** A notice for each achievement earned while playing. */
+/** A notice in the top lane for each achievement earned while playing. */
 export function AchievementNotices() {
   const { locale } = useI18n();
   const achievements = useJournalStore((state) => state.core?.achievements ?? null);
   const known = useRef<Set<number> | null>(null);
-  const [notices, setNotices] = useState<readonly AchievementNoticeEntry[]>([]);
   useEffect(() => {
     if (achievements === null) {
       known.current = null; // a new game: its first journal is the baseline
@@ -439,37 +416,34 @@ export function AchievementNotices() {
     known.current = ids;
     if (!before) return;
     const fresh = achievements.filter((achievement) => !before.has(achievement.id));
-    const added = fresh
-      .map((achievement) => achievementText(achievement, locale))
-      .filter((entry): entry is { icon: string; text: string } => entry !== null)
-      .map((entry) => ({ id: nextAchievementNoticeId++, ...entry }));
-    if (added.length === 0) return;
-    setNotices((current) => [...current, ...added].slice(-3));
-    for (const notice of added) {
-      window.setTimeout(() => setNotices((current) => current.filter((entry) => entry.id !== notice.id)), 4200);
+    for (const achievement of fresh) {
+      const entry = achievementText(achievement, locale);
+      if (!entry) continue;
+      notify({
+        lane: "top",
+        key: `achievement:${achievement.id}`,
+        ttlMs: 4200,
+        className: "nh3d-hud-achievement",
+        render: () => (
+          <>
+            <span className="nh3d-hud-achievement-icon" aria-hidden="true">🏆</span>
+            <span>
+              <span className="nh3d-hud-achievement-label">{locale === "ja" ? "実績" : "Achievement"}</span>
+              <span>
+                {entry.icon} {entry.text}
+              </span>
+            </span>
+          </>
+        ),
+      });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [achievements]);
-  if (notices.length === 0) return null;
-  return (
-    <div className="nh3d-hud-achievements" aria-live="polite">
-      {notices.map((notice) => (
-        <div className="nh3d-hud-achievement" key={notice.id}>
-          <span className="nh3d-hud-achievement-icon" aria-hidden="true">🏆</span>
-          <span>
-            <span className="nh3d-hud-achievement-label">{locale === "ja" ? "実績" : "Achievement"}</span>
-            <span>
-              {notice.icon} {notice.text}
-            </span>
-          </span>
-        </div>
-      ))}
-    </div>
-  );
+  return null;
 }
 
 /** For the character screen: the intrinsics the clues so far point to. */
-export function IntrinsicCluesPanel() {
+export function IntrinsicCluesPanel({ onOpenJournal }: { readonly onOpenJournal?: () => void } = {}) {
   const { locale } = useI18n();
   const ja = locale === "ja";
   const clues = useJournalStore((state) => state.clues);
@@ -487,7 +461,11 @@ export function IntrinsicCluesPanel() {
             </div>
           );
         })}
-        <button type="button" className="nh3d-character-action-button" onClick={() => setJournalOpen(true, "intrinsics")}>
+        <button type="button" className="nh3d-character-action-button" onClick={() => {
+            // Close the character sheet first, so the log is the only dialog.
+            onOpenJournal?.();
+            setJournalOpen(true, "intrinsics");
+          }}>
           📜 {ja ? "冒険記録で詳しく見る" : "Details in the adventure log"}
         </button>
       </div>

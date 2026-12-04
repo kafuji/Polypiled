@@ -39,6 +39,7 @@ import {
   DEFAULT_WALL_TOPS_TUNING,
   type WallTopsTuning,
 } from "./engine/rendering/wall-tops";
+import { subscribePlusModals } from "../state/plus-modals";
 
 /** Main engine composition, ordered lifecycle, and public UI controller. */
 /** Runtime events that open a game prompt the player has to answer. */
@@ -320,6 +321,9 @@ class Nethack3DEngine implements Nethack3DEngineController {
       (event) => { if (!this.startupOnly) this.systems.keyboardInput.handleKeyUp(event); },
       eventListenerSignal,
     );
+    // Polypiled: a client dialog opening or closing releases or restores FPS pointer lock.
+    const offPlusModals = subscribePlusModals(() => this.systems.pointerLock.syncFpsPointerLockForUiState(false));
+    eventListenerSignal.signal.addEventListener("abort", offPlusModals, { once: true });
     window.addEventListener(
       "blur",
       this.systems.keyboardInput.handleWindowBlur.bind(this.systems.keyboardInput),
