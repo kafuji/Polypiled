@@ -189,6 +189,13 @@
   // Published by the engine (minimap.ts) and FloorPanel while shown.
   --nh3d-minimap-bottom: var(--nh3d-play-top);
   --nh3d-floor-panel-top-inset: 0px;
+  // The bottom of the play area: the touch hotbar or the collapsed mobile
+  // log, whichever reaches higher (use-hotbar-height.ts, MobileMessageLog).
+  --nh3d-play-bottom: max(
+    var(--nh3d-safe-area-bottom, 0px),
+    var(--nh3d-mobile-bottom-bar-top-inset, 0px),
+    var(--nh3d-mobile-log-top-inset, 0px)
+  );
 }
 
 :root.nh3d-mobile-browser-mode {
@@ -580,8 +587,9 @@ canvas {
   pointer-events: auto;
   box-shadow: var(--nh3d-ui-shadow);
 
+  // Polypiled: under the stats bar as tall as it really is.
   &.with-stats {
-    top: calc(65px + var(--nh3d-safe-area-top));
+    top: calc(var(--nh3d-play-top) + 13px);
   }
 
   @media (orientation: landscape) and (pointer: coarse) {
@@ -625,7 +633,8 @@ canvas {
 
 .nh3d-minimap {
   position: fixed;
-  top: calc(var(--nh3d-safe-area-top) + 62px);
+  // Polypiled: under the stats bar as tall as it really is.
+  top: calc(var(--nh3d-play-top) + 10px);
   right: 12px;
   width: calc(min(28vw, 270px) * var(--nh3d-minimap-scale, 1));
   aspect-ratio: 79 / 21;
@@ -660,9 +669,7 @@ canvas {
   }
 
   @media (pointer: coarse) {
-    top: calc(
-      var(--nh3d-safe-area-top) + var(--nh3d-stats-bar-height, 64px) + 8px
-    );
+    top: calc(var(--nh3d-play-top) + 8px);
     right: max(8px, var(--nh3d-safe-area-right));
     width: calc(min(44vw, 220px) * var(--nh3d-minimap-scale, 1));
     opacity: 0.85;
@@ -842,17 +849,35 @@ canvas {
 .top-left-ui #game-log {
   @extend %custom-scrollbar;
   // nh3d-plus: add the drag-resized extra width/height on top of the default.
+  // Polypiled: however far it is dragged, it stays clear of the minimap and
+  // the HUD column under it, and ends above the buttons at the bottom left.
   width: min(
     calc(
       380px * var(--nh3d-desktop-log-window-scale, 1) +
         var(--nh3d-plus-log-extra-width, 0px)
     ),
-    calc(100vw - 44px)
+    calc(100vw - 44px),
+    max(
+      240px,
+      calc(
+        100vw - var(--nh3d-play-right) -
+          min(28vw, 270px) * var(--nh3d-minimap-scale, 1) - 64px
+      )
+    )
   );
-  max-height: calc(
-    250px * var(--nh3d-ui-font-scale, 1) *
-      var(--nh3d-desktop-log-window-scale, 1) +
-      var(--nh3d-plus-log-extra-height, 0px)
+  max-height: min(
+    calc(
+      250px * var(--nh3d-ui-font-scale, 1) *
+        var(--nh3d-desktop-log-window-scale, 1) +
+        var(--nh3d-plus-log-extra-height, 0px)
+    ),
+    max(
+      120px,
+      calc(
+        100dvh - var(--nh3d-play-top) -
+          var(--nh3d-desktop-bottom-actions-top-inset, 0px) - 64px
+      )
+    )
   );
   overflow-y: auto;
   font-size: nh3d-scale-font(14px);

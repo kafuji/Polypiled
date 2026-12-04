@@ -6,6 +6,7 @@ import type {
 } from "../../../game/ui-types";
 import type * as React from "react";
 import type { JSX } from "react/jsx-runtime";
+import { topInsetFromBottom, useTrackedEdge } from "../shared/use-tracked-edge";
 
 
 export interface MobileMessageLogProps {
@@ -23,6 +24,8 @@ export function MobileMessageLog({
   clientOptions,
   statsBarHeight,
 }: MobileMessageLogProps) {
+  // Polypiled: the collapsed log lies over the bottom of the play area; the HUD keeps above it.
+  const collapsedRef = useTrackedEdge("--nh3d-mobile-log-top-inset", topInsetFromBottom);
   return (
     mobileTouchUiVisible &&
       gameMessageLog &&
@@ -35,6 +38,7 @@ export function MobileMessageLog({
             "--nh3d-mobile-log-top": `${statsBarHeight}px`,
           } as React.CSSProperties
         }
+        ref={isMobileLogVisible ? undefined : collapsedRef}
       >
         {gameMessageLog}
       </div>

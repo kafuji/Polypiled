@@ -412,9 +412,10 @@ function PricesTab({ locale }: { locale: SupportedLocale }) {
 /**
  * Each achievement earned while playing, said once: a rank goes under the
  * level-up burst, a place joins the title card of the level it names, the
- * rest wait their turn in the top lane.
+ * rest wait their turn in the top lane. With `shown` off (an option) only
+ * the rank still reaches the level-up burst.
  */
-export function AchievementNotices() {
+export function AchievementNotices({ shown }: { readonly shown: boolean }) {
   const { locale } = useI18n();
   const achievements = useJournalStore((state) => state.core?.achievements ?? null);
   const known = useRef<Set<number> | null>(null);
@@ -435,6 +436,7 @@ export function AchievementNotices() {
         useHudStore.getState().setRankTitle(entry.text);
         continue;
       }
+      if (!shown) continue;
       if (
         PLACE_ACHIEVEMENTS.has(achievement.id) &&
         amendNotification(

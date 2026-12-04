@@ -428,6 +428,31 @@ export const clientOptionsConfig: ClientOption[] = [
     type: "boolean",
   },
   {
+    key: "hudConditionNotices",
+    ...plusStrings.clientOptions.hudConditionNotices,
+    type: "boolean",
+  },
+  {
+    key: "hudActionButtons",
+    ...plusStrings.clientOptions.hudActionButtons,
+    type: "boolean",
+  },
+  {
+    key: "hudStopReason",
+    ...plusStrings.clientOptions.hudStopReason,
+    type: "boolean",
+  },
+  {
+    key: "hudAchievementNotices",
+    ...plusStrings.clientOptions.hudAchievementNotices,
+    type: "boolean",
+  },
+  {
+    key: "hudMapJournalButtons",
+    ...plusStrings.clientOptions.hudMapJournalButtons,
+    type: "boolean",
+  },
+  {
     key: "desktopMessageLogWindowScale",
     label: t.clientOptions.config.desktopMessageLogWindowScale.label,
     description:

@@ -1884,7 +1884,8 @@ export function useAppModel() {
     // Polypiled: banners, title cards and other HUD effects (src/plus/hud).
     plusHud: {
       active: !startup && !gameOverDialogShowsTombstone,
-      hidden: isPauseMenuVisible,
+      // Polypiled: the end screens own the view once the hero is dead.
+      hidden: isPauseMenuVisible || gameOver.active,
       clientOptions,
       playerStats,
       playerStatusBadges,

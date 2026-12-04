@@ -112,6 +112,31 @@ const jaPlusTranslations: LocaleOverrides<TranslationDictionary> = {
         description:
           "見えているモンスターの頭上に、逃走中・友好的・自分より速いといった様子を小さなアイコンで表示します。",
       },
+      hudConditionNotices: {
+        label: "状態の通知",
+        description:
+          "空腹や混乱などの状態になったとき、右側にその意味を書いた札を出します。",
+      },
+      hudActionButtons: {
+        label: "技能・祭壇のボタン",
+        description:
+          "技能を上げられるとき、祭壇の上で未確認の品があるときに、右側にボタンを出します。",
+      },
+      hudStopReason: {
+        label: "止まった理由",
+        description:
+          "移動や走りがひとりでに止まったとき、画面の下にその理由を出します。",
+      },
+      hudAchievementNotices: {
+        label: "実績の通知",
+        description:
+          "実績を得たとき、画面の上で知らせます。",
+      },
+      hudMapJournalButtons: {
+        label: "地図・記録のボタン",
+        description:
+          "ダンジョン全体マップと冒険記録のボタンを右側に出します。",
+      },
       hudImpactEffects: {
         label: "手応えの演出",
         description:
