@@ -231,6 +231,9 @@ class Nethack3DEngine implements Nethack3DEngineController {
      * Devtools helper for dark wall tops:
      *   __nh3dWallTops.get() / set({ topBrightness: 0.3, rimWidth: 0.1 }) / reset()
      */
+    /** Devtools helper for the markers over monsters: __nh3dWorldMarkers.state() */
+    const worldMarkers = this.systems.worldMarkers;
+    (window as unknown as Record<string, unknown>).__nh3dWorldMarkers = { state: () => worldMarkers.debugState() };
     const wallTops = this.systems.wallTops;
     (window as unknown as Record<string, unknown>).__nh3dWallTops = {
       get: () => ({ ...wallTops.tuning }),
@@ -1720,6 +1723,7 @@ class Nethack3DEngine implements Nethack3DEngineController {
   }
 
   private clearScene(): void {
+    this.systems.worldMarkers.clear();
     this.systems.combatAttribution.clearDamageEffects();
     this.systems.bloodGround.disposeBloodGroundOverlayResources();
     this.systems.tilesetAssets.vultureTilesetTranslator?.resetRuntimeMapState();
@@ -1928,6 +1932,7 @@ class Nethack3DEngine implements Nethack3DEngineController {
       delete (window as unknown as Record<string, unknown>).__nh3dMusic;
       delete (window as unknown as Record<string, unknown>).__nh3dExploredMask;
       delete (window as unknown as Record<string, unknown>).__nh3dLightField;
+      delete (window as unknown as Record<string, unknown>).__nh3dWorldMarkers;
       delete (window as unknown as Record<string, unknown>).__nh3dWallTops;
     }
     this.systems.audioHapticsPlatform.clearPendingIncomingDamageRumble();
@@ -2017,8 +2022,7 @@ class Nethack3DEngine implements Nethack3DEngineController {
     this.systems.placeAtmosphere.dispose();
     this.systems.lineOfFire.dispose();
     this.systems.travelStop.dispose();
-    this.systems.monsterMoods.dispose();
-    this.systems.mapNotePins.dispose();
+    this.systems.worldMarkers.dispose();
     this.systems.holyLight.dispose();
     this.systems.placeAmbience.dispose();
     Object.values(this.systems.tileMaterials.materials).forEach((material) => material.dispose());
@@ -2078,8 +2082,6 @@ class Nethack3DEngine implements Nethack3DEngineController {
     this.systems.entityBillboards.updateDoorSwings();
     this.systems.lineOfFire.update(timeMs);
     this.systems.travelStop.update(timeMs);
-    this.systems.monsterMoods.update(timeMs);
-    this.systems.mapNotePins.update(timeMs);
     this.systems.holyLight.update(deltaSeconds);
     this.systems.placeAmbience.update();
     this.systems.playerWeaponOverlay.sync();
@@ -2104,6 +2106,8 @@ class Nethack3DEngine implements Nethack3DEngineController {
     this.systems.lighting.disposeLightingOverlay();
     this.systems.tileRendering.updateEffectAnimations(timeMs);
     this.systems.damageNumbers.updateDamageEffects(deltaSeconds);
+    // Polypiled: after every sprite has moved, bobbed and shaken this frame.
+    this.systems.worldMarkers.update(timeMs);
     this.systems.tileRendering.updateTileRevealFades(timeMs);
     this.systems.vultureWalls.updateVultureDoorPlaneRenderOrdering();
     this.systems.vultureWalls.updateIronBarsWallPlaneVisibility();

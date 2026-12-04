@@ -60,7 +60,6 @@ export interface TileRenderingDependencies {
     | "removeEntityBlobShadow"
     | "removeMonsterBillboard"
     | "resolveStandardBillboardRenderOrder"
-    | "shouldShowPetHighlightHeart"
   >;
   readonly floorOcclusion: Pick<
     FloorOcclusion,
@@ -1303,10 +1302,6 @@ export class TileRendering {
         billboardIsWall,
         billboardBehavior.effective.glyph,
         billboardBehavior.materialKind,
-        this.dependencies.entityBillboards.shouldShowPetHighlightHeart(
-          billboardBehavior,
-          options.runtimeGlyphFlags,
-        ),
       );
       if (hasEntityUnderlayRaisedBillboard) {
         const entitySprite = this.dependencies.entityBillboards.monsterBillboards.get(key);

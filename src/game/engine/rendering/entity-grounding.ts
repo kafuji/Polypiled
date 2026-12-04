@@ -50,6 +50,12 @@ export interface EntityGroundingDependencies {
   readonly runtimeEntityTracking: Pick<RuntimeEntityTracking, "ridingSteedId" | "getTrackedEntityMoveTransitionId">;
   readonly tilesetAssets: Pick<TilesetAssets, "isHiResTilesActive" | "shouldUseVultureTiles">;
   readonly waterSplash: Pick<WaterSplash, "splash" | "drip">;
+  /**
+   * Polypiled: the right and up a sprite at a world position is drawn
+   * along when that is not the camera's (in VR, sprites face the eye and
+   * stand upright: scaled-camera-sprites.ts); false otherwise.
+   */
+  readonly spriteAxesAt?: (position: THREE.Vector3, right: THREE.Vector3, up: THREE.Vector3) => boolean;
   /** Status condition bits (BL_MASK_*). */
   readonly readConditionMask: () => number;
   /** Name of the trap under the hero, from the floor report. */
@@ -189,6 +195,84 @@ export class EntityGrounding {
     if (this.riding && this.rider?.visible) return this.rider;
     return this.findHeroSprite();
   }
+
+  /**
+   * Polypiled: the sprite that shows whoever stands on (x, y) this frame:
+   * the hero's (see heroSprite), a monster's move animation heading there
+   * (as its last step), or the billboard on the square (which may be an
+   * object's).
+   */
+  spriteAt(x: number, y: number): THREE.Sprite | null {
+    const { playerMovement, entityMovement, entityBillboards } = this.dependencies;
+    if (playerMovement.hasSeenPlayerPosition && playerMovement.playerPos.x === x && playerMovement.playerPos.y === y) {
+      return this.heroSprite();
+    }
+    const key = `${x},${y}`;
+    for (const transition of entityMovement.activeEntityMoveTransitions.values()) {
+      // The core has it on its last square already; the walk may be a step or two behind.
+      const waypoints = transition.queuedWaypoints;
+      const lastKey = waypoints.length > 0 ? waypoints[waypoints.length - 1].destinationKey : transition.destinationKey;
+      if (transition.object instanceof THREE.Sprite && lastKey === key && !this.isHeroTransition(transition.id)) {
+        return transition.object;
+      }
+    }
+    return entityBillboards.monsterBillboards.get(key) ?? null;
+  }
+
+  /**
+   * Polypiled: the top middle of what `sprite` shows this frame, in world
+   * space: its true position (a move animation's included), its size, the
+   * top of its picture, and the pose this class gave it (floating, bobbing,
+   * sinking), seen from the active camera. Read it after update(). False
+   * when nothing of it is drawn.
+   */
+  spriteTop(sprite: THREE.Sprite, out: THREE.Vector3): boolean {
+    const parent = sprite.parent;
+    if (!sprite.visible) {
+      // First person: a stand-up plane drawn in the sprite's place.
+      const proxy = sprite.userData.fpsPitchLockedProxyMesh as THREE.Object3D | undefined;
+      if (!proxy?.visible || !proxy.parent) return false;
+      proxy.getWorldPosition(out);
+      out.z += Math.abs(proxy.scale.y) * 0.5;
+      return true;
+    }
+    if (!parent) return false;
+    out.copy(sprite.position).applyMatrix4(parent.matrixWorld);
+    const right = this.scratchRight;
+    const up = this.scratchUp;
+    this.spriteAxes(out, right, up);
+    const parentScaleX = this.scratchColumn.setFromMatrixColumn(parent.matrixWorld, 0).length() || 1;
+    const parentScaleY = this.scratchColumn.setFromMatrixColumn(parent.matrixWorld, 1).length() || 1;
+    const width = Math.abs(sprite.scale.x) * parentScaleX;
+    const height = Math.abs(sprite.scale.y) * parentScaleY;
+    const texture = sprite.material.map;
+    const metrics = texture && typeof document !== "undefined" ? this.metricsFor(texture) : EMPTY_SPRITE_ALPHA_METRICS;
+    const shows = metrics.maxU > metrics.minU;
+    const topV = shows ? 1 - metrics.topV : 1;
+    const middleU = shows ? (metrics.minU + metrics.maxU) / 2 : 0.5;
+    out
+      .addScaledVector(right, (middleU - sprite.center.x) * width)
+      .addScaledVector(up, (topV - sprite.center.y) * height);
+    return true;
+  }
+
+  /**
+   * Polypiled: the world directions a sprite at `position` is drawn along,
+   * its picture's right and up: the active camera's, or in VR the way the
+   * sprite shader turns it.
+   */
+  spriteAxes(position: THREE.Vector3, right: THREE.Vector3, up: THREE.Vector3): void {
+    if (this.dependencies.spriteAxesAt?.(position, right, up)) return;
+    const camera = this.dependencies.camera.getActiveCamera();
+    right.setFromMatrixColumn(camera.matrixWorld, 0).normalize();
+    up.setFromMatrixColumn(camera.matrixWorld, 1).normalize();
+  }
+
+  private readonly scratchUp = new THREE.Vector3();
+
+  private readonly scratchRight = new THREE.Vector3();
+
+  private readonly scratchColumn = new THREE.Vector3();
 
   /**
    * The sprite on the map that stands for the hero: the hero's (or, while

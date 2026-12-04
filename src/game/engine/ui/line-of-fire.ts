@@ -35,6 +35,8 @@ export interface LineOfFireDependencies {
     | "getDirectionPromptOverlayPreviewInput"
     | "resolveDirectionPromptOverlayButtonFromInput"
   >;
+  /** Draw order of marks on the floor: over shadows, under billboards (aim-highlights.ts). */
+  readonly floorMarkRenderOrder: () => number;
 }
 
 const DIRECTIONS: ReadonlyArray<[DirectionPromptOverlayButtonId, number, number]> = [
@@ -129,14 +131,16 @@ export class LineOfFire {
       const mesh = new THREE.Mesh(this.geometry, this.material(color));
       mesh.position.set(step.x * TILE_SIZE, -step.y * TILE_SIZE, FLOOR_Z);
       mesh.rotation.z = Math.PI / 4;
-      mesh.renderOrder = 60;
+      // Polypiled: over the target's shadow, under its billboard, like the aim highlight.
+      const floorOrder = this.dependencies.floorMarkRenderOrder();
+      mesh.renderOrder = floorOrder;
       mesh.userData.strong = strong;
       mesh.userData.baseOpacity = opacity * fade;
       group.add(mesh);
       if (step.bounce) {
         const ring = new THREE.Mesh(this.bounceGeometry, this.material(danger ? "danger" : "bounce"));
         ring.position.set(step.x * TILE_SIZE, -step.y * TILE_SIZE, FLOOR_Z + 0.002);
-        ring.renderOrder = 61;
+        ring.renderOrder = floorOrder + 0.01;
         ring.userData.strong = strong;
         ring.userData.baseOpacity = opacity;
         group.add(ring);

@@ -46,8 +46,7 @@ import { WaterSplash } from "./effects/water-splash";
 import { PlaceAtmosphere } from "./effects/place-atmosphere";
 import { LineOfFire } from "./ui/line-of-fire";
 import { TravelStop } from "./ui/travel-stop";
-import { MonsterMoods } from "./rendering/monster-moods";
-import { MapNotePins } from "./rendering/map-note-pins";
+import { WorldMarkers } from "./rendering/world-markers";
 import { HolyLight } from "./effects/holy-light";
 import { PlaceAmbience } from "./audio/place-ambience";
 import { MapEffects } from "./effects/map-effects";
@@ -127,8 +126,7 @@ export interface EngineSystems {
   readonly placeAtmosphere: PlaceAtmosphere;
   readonly lineOfFire: LineOfFire;
   readonly travelStop: TravelStop;
-  readonly monsterMoods: MonsterMoods;
-  readonly mapNotePins: MapNotePins;
+  readonly worldMarkers: WorldMarkers;
   readonly holyLight: HolyLight;
   readonly placeAmbience: PlaceAmbience;
   readonly camera: Camera;
@@ -452,6 +450,7 @@ export function createEngineSystems(coordinator: EngineCoordinator): EngineSyste
     get tilesetAssets() { return tilesetAssets; },
   });
   const damageNumbers: DamageNumbers = new DamageNumbers({
+    get entityGrounding() { return entityGrounding; },
     get bloodGround() { return bloodGround; },
     get bloodParticles() { return bloodParticles; },
     get camera() { return camera; },
@@ -556,6 +555,7 @@ export function createEngineSystems(coordinator: EngineCoordinator): EngineSyste
     get playerKnowledge() { return playerKnowledge; },
     get questionMenus() { return questionMenus; },
     get directionPrompts() { return directionPrompts; },
+    floorMarkRenderOrder: () => aimHighlights.resolveContextHighlightRenderOrder(),
   });
   const placeAmbience: PlaceAmbience = new PlaceAmbience({
     get audioHapticsPlatform() { return audioHapticsPlatform; },
@@ -568,13 +568,16 @@ export function createEngineSystems(coordinator: EngineCoordinator): EngineSyste
     get playerMovement() { return playerMovement; },
     get terminalRendering() { return terminalRendering; },
   });
-  const mapNotePins: MapNotePins = new MapNotePins({
+  const worldMarkers: WorldMarkers = new WorldMarkers({
     get renderPipeline() { return renderPipeline; },
-  });
-  const monsterMoods: MonsterMoods = new MonsterMoods({
-    get renderPipeline() { return renderPipeline; },
+    get camera() { return camera; },
     get engineState() { return engineState; },
     get terminalRendering() { return terminalRendering; },
+    get entityGrounding() { return entityGrounding; },
+    get playerKnowledge() { return playerKnowledge; },
+    get travelStop() { return travelStop; },
+    get movementInput() { return movementInput; },
+    get playerMovement() { return playerMovement; },
   });
   const lineOfFire: LineOfFire = new LineOfFire({
     get renderPipeline() { return renderPipeline; },
@@ -583,8 +586,10 @@ export function createEngineSystems(coordinator: EngineCoordinator): EngineSyste
     get playerMovement() { return playerMovement; },
     get inputCommands() { return inputCommands; },
     get directionPrompts() { return directionPrompts; },
+    floorMarkRenderOrder: () => aimHighlights.resolveContextHighlightRenderOrder(),
   });
   const entityGrounding: EntityGrounding = new EntityGrounding({
+    spriteAxesAt: (position, right, up) => webXrPresentation.spriteAxesAt(position, right, up),
     get camera() { return camera; },
     get engineState() { return engineState; },
     get entityBillboards() { return entityBillboards; },
@@ -1077,8 +1082,7 @@ export function createEngineSystems(coordinator: EngineCoordinator): EngineSyste
     placeAtmosphere,
     lineOfFire,
     travelStop,
-    monsterMoods,
-    mapNotePins,
+    worldMarkers,
     holyLight,
     placeAmbience,
     camera,

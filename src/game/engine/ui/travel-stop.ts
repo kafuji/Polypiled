@@ -13,6 +13,9 @@ import type { DirectionPrompts } from "./direction-prompts";
  * Polypiled: when a click-travel stops short of where it was going, mark
  * why on the map: the monster that came into view, the objects stepped on,
  * or the message that interrupted it. The HUD shows the reason as text.
+ * The ring lies on the floor here; the "!" over it is drawn by the world
+ * markers (world-markers.ts, from stopMarker()), above the head of whoever
+ * stands there.
  */
 export interface TravelStopDependencies {
   readonly renderPipeline: Pick<RenderPipeline, "scene">;
@@ -20,6 +23,17 @@ export interface TravelStopDependencies {
   readonly playerKnowledge: Pick<PlayerKnowledge, "monsters">;
   readonly questionMenus: Pick<QuestionMenus, "isInQuestion">;
   readonly directionPrompts: Pick<DirectionPrompts, "isInDirectionQuestion">;
+  /** Draw order of marks on the floor: over shadows, under billboards (aim-highlights.ts). */
+  readonly floorMarkRenderOrder: () => number;
+}
+
+/** The "!" the world markers show while a stop is marked. */
+export interface TravelStopMarker {
+  readonly x: number;
+  readonly y: number;
+  readonly color: number;
+  /** 0..1, fading out at the end. */
+  readonly opacity: number;
 }
 
 /** The hero has not moved for this long: travel is over. */
@@ -53,9 +67,10 @@ export class TravelStop {
 
   private travel: Travel | null = null;
   private unsubscribe: (() => void) | null = null;
-  private marker: THREE.Group | null = null;
+  private marker: THREE.Mesh | null = null;
+  private markerMaterial: THREE.MeshBasicMaterial | null = null;
+  private markerReason: { x: number; y: number; color: number } | null = null;
   private markerUntil = 0;
-  private markerMaterials: THREE.Material[] = [];
 
   /** A map click was sent; it travels when the target is not next to the hero. */
   noteTravel(targetX: number, targetY: number): void {
@@ -142,10 +157,8 @@ export class TravelStop {
 
   private showMarker(reason: HudStopReason): void {
     this.clearMarker();
-    const group = new THREE.Group();
-    group.name = "nh3d-travel-stop";
     const color = reason.kind === "monster" ? 0xff5a3c : reason.kind === "objects" ? 0xffd25a : 0x8fd0ff;
-    const ringMaterial = new THREE.MeshBasicMaterial({
+    const material = new THREE.MeshBasicMaterial({
       color,
       transparent: true,
       opacity: 0.9,
@@ -153,50 +166,45 @@ export class TravelStop {
       blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide,
     });
-    const ring = new THREE.Mesh(new THREE.RingGeometry(TILE_SIZE * 0.34, TILE_SIZE * 0.46, 28), ringMaterial);
-    ring.position.z = 0.04;
-    ring.renderOrder = 62;
-    group.add(ring);
-    const bangMaterial = new THREE.SpriteMaterial({ map: exclamationTexture(color), transparent: true, depthWrite: false, depthTest: false });
-    const bang = new THREE.Sprite(bangMaterial);
-    bang.scale.set(TILE_SIZE * 0.5, TILE_SIZE * 0.5, 1);
-    bang.position.z = TILE_SIZE * 1.05;
-    bang.renderOrder = 63;
-    group.add(bang);
-    group.position.set(reason.x * TILE_SIZE, -reason.y * TILE_SIZE, 0);
-    this.dependencies.renderPipeline.scene.add(group);
-    this.marker = group;
-    this.markerMaterials = [ringMaterial, bangMaterial];
+    const ring = new THREE.Mesh(new THREE.RingGeometry(TILE_SIZE * 0.34, TILE_SIZE * 0.46, 28), material);
+    ring.name = "nh3d-travel-stop";
+    ring.position.set(reason.x * TILE_SIZE, -reason.y * TILE_SIZE, 0.04);
+    // Polypiled: over the shadows, under the billboards, like the aim highlight.
+    ring.renderOrder = this.dependencies.floorMarkRenderOrder();
+    this.dependencies.renderPipeline.scene.add(ring);
+    this.marker = ring;
+    this.markerMaterial = material;
+    this.markerReason = { x: reason.x, y: reason.y, color };
     this.markerUntil = performance.now() + MARKER_MS;
   }
 
+  /** The "!" to show over the stop, while it is marked. */
+  stopMarker(): TravelStopMarker | null {
+    if (!this.markerReason) return null;
+    const left = this.markerUntil - performance.now();
+    if (left <= 0) return null;
+    return { ...this.markerReason, opacity: Math.min(1, left / 500) };
+  }
+
   private updateMarker(timeMs: number): void {
-    if (!this.marker) return;
+    if (!this.marker || !this.markerMaterial) return;
     const left = this.markerUntil - performance.now();
     if (left <= 0) {
       this.clearMarker();
       return;
     }
     const pulse = 1 + 0.18 * Math.sin(timeMs * 0.012);
-    const ring = this.marker.children[0];
-    ring.scale.set(pulse, pulse, 1);
-    const bang = this.marker.children[1];
-    bang.position.z = TILE_SIZE * (1.05 + 0.08 * Math.abs(Math.sin(timeMs * 0.01)));
-    const fade = Math.min(1, left / 500);
-    for (const material of this.markerMaterials) material.opacity = 0.9 * fade;
+    this.marker.scale.set(pulse, pulse, 1);
+    this.markerMaterial.opacity = 0.9 * Math.min(1, left / 500);
   }
 
   private clearMarker(): void {
+    this.markerReason = null;
     if (!this.marker) return;
     this.dependencies.renderPipeline.scene.remove(this.marker);
-    this.marker.traverse((child) => {
-      if (child instanceof THREE.Mesh) child.geometry.dispose();
-    });
-    for (const material of this.markerMaterials) {
-      (material as THREE.SpriteMaterial).map?.dispose();
-      material.dispose();
-    }
-    this.markerMaterials = [];
+    this.marker.geometry.dispose();
+    this.markerMaterial?.dispose();
+    this.markerMaterial = null;
     this.marker = null;
   }
 
@@ -204,23 +212,4 @@ export class TravelStop {
     this.cancel();
     this.clearMarker();
   }
-}
-
-function exclamationTexture(color: number): THREE.CanvasTexture | null {
-  if (typeof document === "undefined") return null;
-  const canvas = document.createElement("canvas");
-  canvas.width = 64;
-  canvas.height = 64;
-  const context = canvas.getContext("2d");
-  if (!context) return null;
-  context.fillStyle = "rgba(0,0,0,0.55)";
-  context.beginPath();
-  context.arc(32, 32, 26, 0, Math.PI * 2);
-  context.fill();
-  context.fillStyle = `#${color.toString(16).padStart(6, "0")}`;
-  context.font = "bold 44px sans-serif";
-  context.textAlign = "center";
-  context.textBaseline = "middle";
-  context.fillText("!", 32, 34);
-  return new THREE.CanvasTexture(canvas);
 }

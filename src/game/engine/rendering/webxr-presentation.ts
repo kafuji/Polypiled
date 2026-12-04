@@ -621,6 +621,13 @@ export class WebXrPresentation {
     this.dependencies.aimHighlights.setXrTarget(this.active,this.input?.highlightTile??null,this.input?.highlightSelection??false,this.input?.highlightHeadset??false);
   }
 
+  /** Polypiled: how the XR sprite shader turns a sprite at `position` (ScaledCameraSprites.axesAt). */
+  spriteAxesAt(position: THREE.Vector3, right: THREE.Vector3, up: THREE.Vector3): boolean {
+    if (!this.active) return false;
+    this.scaledSprites.axesAt(position, right, up);
+    return true;
+  }
+
   prepareRender(): THREE.Camera | null {
     if (!this.active) return null;
     this.htmlPanel?.nativePointer?.setWorldTransform(this.trackingRoot.matrixWorld.clone().invert());

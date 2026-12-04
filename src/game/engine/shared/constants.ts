@@ -400,13 +400,11 @@ export const NH3D_VULTURE_PREBAKED_PROJECTION_MANIFEST_RELATIVE_PATH =
   "prebaked/projection-manifest.json";
 
 // Lucide's Heart icon path. Keeping the original vector path here lets canvas
-// billboard textures render the same icon used by the React UI package.
+// textures (the pet's heart marker) render the same icon used by the React UI package.
 export const NH3D_LUCIDE_HEART_PATH =
   "M2 9.5a5.5 5.5 0 0 1 9.591-3.676.56.56 0 0 0 .818 0A5.49 5.49 0 0 1 22 9.5c0 2.29-1.5 4-3 5.5l-5.492 5.313a2 2 0 0 1-3 .019L5 15c-1.5-1.5-3-3.2-3-5.5";
 
 export const NH3D_PET_HEART_COLOR = "#ff244f";
-
-export const NH3D_PET_HEART_MIN_TILE_RESOLUTION = 32;
 
 export function createControllerBooleanActionMap(
   initialValue: boolean,

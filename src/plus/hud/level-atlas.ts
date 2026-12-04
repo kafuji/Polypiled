@@ -178,10 +178,12 @@ export function setOverviewOpen(open: boolean): void {
   useAtlasStore.setState({ overviewOpen: open });
 }
 
-/** Notes on the level the hero is on now, for the 3D pins. */
+const NO_NOTES: readonly AtlasNote[] = [];
+
+/** Notes on the level the hero is on now, for the 3D pins (the same array while they stay the same). */
 export function currentLevelNotes(): readonly AtlasNote[] {
   const state = useAtlasStore.getState();
-  return state.currentKey ? state.levels[state.currentKey]?.notes ?? [] : [];
+  return state.currentKey ? state.levels[state.currentKey]?.notes ?? NO_NOTES : NO_NOTES;
 }
 
 function scheduleSave(): void {

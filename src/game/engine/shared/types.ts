@@ -150,7 +150,6 @@ export type RuntimeMonsterBillboardAppearance = {
   sourceGlyph: number | null;
   materialKind: TileMaterialKind | null;
   isWall: boolean;
-  showPetHeart: boolean;
 };
 
 export type RuntimeMonsterLastSeenState = {
