@@ -1,3 +1,5 @@
+import { CONDITIONS_SHOWN_AS_LINES } from "./important-messages";
+
 /**
  * Polypiled: icons and short explanations for the status badges (hunger,
  * load and condition bits). Cures are general knowledge only: what usually
@@ -107,8 +109,13 @@ export function resolveConditionHelp(key: string | undefined): ConditionHelp | n
   return Object.prototype.hasOwnProperty.call(conditionHelp, key) ? conditionHelp[key] : null;
 }
 
-/** Badges that the hero should notice the moment they appear. */
-export function isConditionWorthANotice(key: string | undefined): boolean {
-  if (!key) return false;
+/**
+ * Badges that the hero should notice the moment they appear. While the
+ * centre feed draws banners (Options: HUD banners), the deadly countdowns
+ * are left to their messages, shown as banners with the cure underneath
+ * (important-messages.ts).
+ */
+export function isConditionWorthANotice(key: string | undefined, { bannersShown = true }: { bannersShown?: boolean } = {}): boolean {
+  if (!key || (bannersShown && CONDITIONS_SHOWN_AS_LINES.has(key))) return false;
   return key !== "cond:1" && key !== "cond:4" && key !== "cond:65536" && key !== "load:unencumbered" && key !== "hunger:satiated";
 }

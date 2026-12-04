@@ -39,6 +39,11 @@ const specialNames: Readonly<Record<KnowledgeSpecialLevel, { en: string; ja: str
   asmodeus: { en: "Asmodeus' Lair", ja: "アスモデウスの巣" },
 };
 
+/** The name of a special level, as the title cards show it (one table for the whole HUD). */
+export function specialLevelName(level: KnowledgeSpecialLevel, locale: SupportedLocale): string {
+  return specialNames[level][locale === "ja" ? "ja" : "en"];
+}
+
 export interface LevelTitle {
   readonly title: string;
   readonly subtitle: string;

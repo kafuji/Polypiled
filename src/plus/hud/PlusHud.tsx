@@ -7,9 +7,8 @@ import { presentGameMessage } from "../../i18n/message-presentation";
 import { translateStatusBadgeLabel } from "../../i18n/status-text";
 import { onHudDamage, onHudMessage, useHudStore } from "./hud-bus";
 import { isKillMessage, playImpact, resolveDamageImpact } from "./impact";
-import { classifyImportantMessage, type ImportantMessageKind } from "./important-messages";
 import { isConditionWorthANotice, resolveConditionHelp } from "./condition-help";
-import { levelKey, resolveLevelTitle, type LevelTitle } from "./level-titles";
+import { levelKey, resolveLevelTitle } from "./level-titles";
 import { fixedProcedure } from "../../game/engine/ui/inventory-procedures";
 import { autopickupOperation, loadAutopickupRules } from "./autopickup-rules";
 import { DungeonOverview, DungeonOverviewButton, MapNoteRequestDialog } from "./DungeonOverview";
@@ -19,13 +18,16 @@ import { recordJournalMessage, setJournalOwner } from "./journal-store";
 import { TERRAIN_HINTS, loadSeenHints, resolveMessageHint, saveSeenHints, type FirstHint } from "./first-hints";
 import { hudTimeout, setHudPauseReason } from "./hud-clock";
 import { clearNotifications, HudLaneView, notify } from "./notification-host";
+import { clearCenterFeed, noteConditionNotice } from "./center-feed";
+import { CenterFeed } from "./CenterFeed";
 import { usePlusModalOpen } from "../../state/plus-modals";
 import { portraitSnapshot, subscribePortrait } from "../portrait-dialog/store";
 import "./hud.css";
 
 /**
- * Polypiled: the screen-space HUD layer. Banners for important messages,
- * notices for new conditions, level title cards, the low-HP pulse, the
+ * Polypiled: the screen-space HUD layer. The centre feed (every message
+ * once; important ones as banners), notices for new conditions, level title
+ * cards, the low-HP pulse, the
  * level-up burst, the "skills can be advanced" button and the ring shown
  * while searching with `s` held.
  */
@@ -45,14 +47,22 @@ export function PlusHud(props: PlusHudProps) {
 function PlusHudLayer(props: PlusHudProps) {
   const paused = useHudPause(props.hidden);
   const gameSerial = useHudStore((state) => state.gameSerial);
-  useEffect(() => clearNotifications, [gameSerial]);
+  // Each game (and each time the HUD comes back) starts with nothing left over.
+  useEffect(() => {
+    clearNotifications();
+    clearCenterFeed();
+    return () => {
+      clearNotifications();
+      clearCenterFeed();
+    };
+  }, [gameSerial]);
   return (
     <div className={`nh3d-hud-layer${props.hidden ? " is-hidden" : ""}${paused ? " is-paused" : ""}`}>
       {props.clientOptions.hudLowHpPulse ? <LowHpPulse stats={props.playerStats} /> : null}
       <LevelUpBurst level={props.playerStats.level} />
       {props.clientOptions.hudLevelTitleCards ? <LevelTitleCard dungeon={props.playerStats.dungeon} /> : null}
-      {props.clientOptions.hudMessageBanners ? <MessageBanners /> : null}
-      <ConditionNotices badges={props.playerStatusBadges} />
+      <CenterFeed clientOptions={props.clientOptions} />
+      <ConditionNotices badges={props.playerStatusBadges} bannersShown={props.clientOptions.hudMessageBanners} />
       <EnhanceNotice />
       <HeldSearchRing />
       <AltarCheckButton />
@@ -99,57 +109,11 @@ function useHudPause(hidden: boolean): boolean {
 
 // ---------------------------------------------------------------------------
 
-interface Banner {
-  readonly id: number;
-  readonly text: string;
-  readonly icon: string;
-  readonly kind: ImportantMessageKind;
-}
-
-let nextBannerId = 1;
-
-function MessageBanners() {
-  const { locale } = useI18n();
-  const [banners, setBanners] = useState<readonly Banner[]>([]);
-  useEffect(() => {
-    const timers = new Set<() => void>();
-    const off = onHudMessage((text) => {
-      const important = classifyImportantMessage(text);
-      if (!important) return;
-      const banner: Banner = { id: nextBannerId++, text, icon: important.icon, kind: important.kind };
-      setBanners((current) => [...current.filter((entry) => entry.text !== text), banner].slice(-3));
-      const lifetime = important.kind === "deadly" ? 4200 : 2800;
-      const cancel = hudTimeout(() => {
-        timers.delete(cancel);
-        setBanners((current) => current.filter((entry) => entry.id !== banner.id));
-      }, lifetime);
-      timers.add(cancel);
-    });
-    return () => {
-      off();
-      for (const cancel of timers) cancel();
-    };
-  }, []);
-  if (banners.length === 0) return null;
-  return (
-    <div className="nh3d-hud-banners" aria-live="assertive">
-      {banners.map((banner) => (
-        <div className={`nh3d-hud-banner is-${banner.kind}`} key={banner.id}>
-          <span className="nh3d-hud-banner-icon" aria-hidden="true">{banner.icon}</span>
-          <span>{presentGameMessage(banner.text, locale).text}</span>
-        </div>
-      ))}
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-
 /** A condition that came back this soon after its last notice is not news again. */
 const CONDITION_NOTICE_COOLDOWN_MS = 60_000;
 
 /** New conditions go to the right lane of the notification host. */
-function ConditionNotices({ badges }: { badges: readonly PlayerStatusBadge[] }) {
+function ConditionNotices({ badges, bannersShown }: { badges: readonly PlayerStatusBadge[]; bannersShown: boolean }) {
   const { locale } = useI18n();
   const previous = useRef<Set<string> | null>(null);
   const lastShown = useRef(new Map<string, number>());
@@ -161,10 +125,11 @@ function ConditionNotices({ badges }: { badges: readonly PlayerStatusBadge[] }) 
     const now = performance.now();
     for (const badge of badges) {
       const key = badge.key ?? badge.label;
-      if (before.has(key) || !isConditionWorthANotice(badge.key)) continue;
+      if (before.has(key) || !isConditionWorthANotice(badge.key, { bannersShown })) continue;
       const last = lastShown.current.get(key);
       if (last !== undefined && now - last < CONDITION_NOTICE_COOLDOWN_MS) continue;
       lastShown.current.set(key, now);
+      noteConditionNotice(key); // the centre feed drops its line about the same thing
       const help = resolveConditionHelp(badge.key);
       const text = help ? (locale === "ja" ? help.ja : help.en) : null;
       const label = translateStatusBadgeLabel(badge.label, locale);
@@ -189,6 +154,7 @@ function ConditionNotices({ badges }: { badges: readonly PlayerStatusBadge[] }) 
 
 // ---------------------------------------------------------------------------
 
+/** Posts the level title card to the top lane, ahead of waiting achievements. */
 function LevelTitleCard({ dungeon }: { dungeon: string }) {
   const { locale } = useI18n();
   const knowledge = useHudStore((state) => state.knowledge);
@@ -198,7 +164,6 @@ function LevelTitleCard({ dungeon }: { dungeon: string }) {
     levels: new Set(),
     specials: new Set(),
   });
-  const [card, setCard] = useState<(LevelTitle & { id: number }) | null>(null);
   const level = knowledge?.level ?? null;
   const key = level ? levelKey(level) : null;
   const special = level?.specialLevel ?? null;
@@ -212,26 +177,30 @@ function LevelTitleCard({ dungeon }: { dungeon: string }) {
     }
     const newLevel = !memory.levels.has(key);
     const newSpecial = special !== null && !memory.specials.has(`${key}:${special}`);
+    // A plain level only gets a card when first arriving; a recognized special level always does.
     if (!newLevel && !newSpecial) return;
     memory.levels.add(key);
     if (special) memory.specials.add(`${key}:${special}`);
     const title = resolveLevelTitle(level, dungeon, locale);
-    // A plain level only gets a card when first arriving; a recognized special level always does.
-    if (!newSpecial && !newLevel) return;
-    const id = Date.now();
-    setCard({ ...title, id });
-    return hudTimeout(() => setCard((current) => (current?.id === id ? null : current)), title.special ? 3600 : 2600);
+    notify({
+      lane: "top",
+      key: "level-title",
+      group: "level-title",
+      priority: true,
+      ttlMs: title.special ? 3600 : 2600,
+      className: `nh3d-hud-title-card${title.special ? " is-special" : ""}`,
+      render: () => (
+        <>
+          <div className="nh3d-hud-title-card-rule" />
+          <div className="nh3d-hud-title-card-title">{title.title}</div>
+          {title.subtitle ? <div className="nh3d-hud-title-card-subtitle">{title.subtitle}</div> : null}
+          <div className="nh3d-hud-title-card-rule" />
+        </>
+      ),
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, special, gameSerial]);
-  if (!card) return null;
-  return (
-    <div className={`nh3d-hud-title-card${card.special ? " is-special" : ""}`} key={card.id}>
-      <div className="nh3d-hud-title-card-rule" />
-      <div className="nh3d-hud-title-card-title">{card.title}</div>
-      {card.subtitle ? <div className="nh3d-hud-title-card-subtitle">{card.subtitle}</div> : null}
-      <div className="nh3d-hud-title-card-rule" />
-    </div>
-  );
+  return null;
 }
 
 // ---------------------------------------------------------------------------
@@ -253,7 +222,9 @@ function LevelUpBurst({ level }: { level: number }) {
   const previous = useRef<number | null>(null);
   const gameSerial = useHudStore((state) => state.gameSerial);
   const serialRef = useRef(gameSerial);
-  const [burst, setBurst] = useState<{ id: number; level: number } | null>(null);
+  const [burst, setBurst] = useState<{ id: number; level: number; at: number } | null>(null);
+  // The rank title earned with this level (Journal.tsx AchievementNotices), as the subtitle.
+  const rankTitle = useHudStore((state) => state.rankTitle);
   useEffect(() => {
     if (serialRef.current !== gameSerial) {
       serialRef.current = gameSerial;
@@ -263,15 +234,17 @@ function LevelUpBurst({ level }: { level: number }) {
     previous.current = level;
     if (before === null || level <= before) return;
     const id = Date.now();
-    setBurst({ id, level });
-    return hudTimeout(() => setBurst((current) => (current?.id === id ? null : current)), 2200);
+    setBurst({ id, level, at: performance.now() });
+    return hudTimeout(() => setBurst((current) => (current?.id === id ? null : current)), 2600);
   }, [level, gameSerial]);
   if (!burst) return null;
+  const rank = rankTitle && Math.abs(rankTitle.at - burst.at) < 4000 ? rankTitle.text : null;
   return (
-    <div className="nh3d-hud-level-up" key={burst.id} aria-hidden="true">
-      <div className="nh3d-hud-level-up-ring" />
+    <div className="nh3d-hud-level-up" key={burst.id} role="status">
+      <div className="nh3d-hud-level-up-ring" aria-hidden="true" />
       <div className="nh3d-hud-level-up-text">
         {locale === "ja" ? `レベル ${burst.level}!` : `Level ${burst.level}!`}
+        {rank ? <div className="nh3d-hud-level-up-rank">{rank}</div> : null}
       </div>
     </div>
   );

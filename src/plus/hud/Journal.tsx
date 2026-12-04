@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { PlusModal } from "../ui/PlusModal";
-import { notify } from "./notification-host";
+import { amendNotification, notify } from "./notification-host";
+import { useHudStore } from "./hud-bus";
+import { specialLevelName } from "./level-titles";
+import { translateGameLocation } from "../../i18n/game-location";
 import { useI18n } from "../../i18n";
 import type { SupportedLocale } from "../../i18n/core";
 import { presentGameMessage } from "../../i18n/message-presentation";
@@ -33,25 +36,30 @@ import {
 
 const ACHIEVEMENTS: Readonly<Record<number, { icon: string; en: string; ja: string }>> = {
   1: { icon: "🔔", en: "Acquired the Bell of Opening", ja: "開門の鐘を手に入れた" },
-  2: { icon: "🔥", en: "Entered Gehennom", ja: "ゲヘナに入った" },
+  2: { icon: "🔥", en: "Entered Gehennom", ja: `${translateGameLocation("Gehennom", "ja")}に入った` },
   3: { icon: "🕯", en: "Acquired the Candelabrum of Invocation", ja: "招来の燭台を手に入れた" },
   4: { icon: "📕", en: "Acquired the Book of the Dead", ja: "死者の書を手に入れた" },
   5: { icon: "✴", en: "Performed the invocation", ja: "儀式を執り行った" },
   6: { icon: "📿", en: "Acquired the Amulet of Yendor", ja: "イェンダーの魔除けを手に入れた" },
-  7: { icon: "🌪", en: "Entered the Elemental Planes", ja: "精霊界に入った" },
-  8: { icon: "✨", en: "Entered the Astral Plane", ja: "アストラル界に入った" },
+  7: { icon: "🌪", en: "Entered the Elemental Planes", ja: `${translateGameLocation("Elemental Planes", "ja")}に入った` },
+  8: { icon: "✨", en: "Entered the Astral Plane", ja: `${specialLevelName("astral", "ja")}に入った` },
   9: { icon: "👑", en: "Ascended", ja: "昇天した" },
   12: { icon: "🐍", en: "Killed Medusa", ja: "メデューサを倒した" },
-  15: { icon: "⛏", en: "Entered the Gnomish Mines", ja: "ノームの鉱山に入った" },
-  16: { icon: "🏘", en: "Reached Minetown", ja: "鉱山町に着いた" },
+  15: { icon: "⛏", en: "Entered the Gnomish Mines", ja: `${translateGameLocation("Gnomish Mines", "ja")}に入った` },
+  16: { icon: "🏘", en: `Reached ${specialLevelName("minetown", "en")}`, ja: `${specialLevelName("minetown", "ja")}に着いた` },
   17: { icon: "🏪", en: "Entered a shop", ja: "店に入った" },
   18: { icon: "⛪", en: "Entered a temple", ja: "神殿に入った" },
   19: { icon: "🔮", en: "Consulted the Oracle", ja: "神託を受けた" },
   20: { icon: "📖", en: "Read a Discworld novel", ja: "ディスクワールドの小説を読んだ" },
-  21: { icon: "📦", en: "Entered Sokoban", ja: "倉庫番に入った" },
-  22: { icon: "🏟", en: "Entered the Big Room", ja: "大部屋に入った" },
+  21: { icon: "📦", en: "Entered Sokoban", ja: `${translateGameLocation("Sokoban", "ja")}に入った` },
+  22: { icon: "🏟", en: "Entered the Big Room", ja: `${specialLevelName("bigroom", "ja")}に入った` },
   31: { icon: "🎵", en: "Learned the castle drawbridge's tune", ja: "城の跳ね橋の調べを知った" },
 };
+
+/** Achievements for reaching a level: they join that level's title card. */
+const PLACE_ACHIEVEMENTS: ReadonlySet<number> = new Set([2, 7, 8, 15, 16, 21, 22]);
+
+const isRankAchievement = (id: number): boolean => id >= 23 && id <= 30;
 
 const RANK_LEVELS = [3, 6, 10, 14, 18, 22, 26, 30];
 
@@ -401,7 +409,11 @@ function PricesTab({ locale }: { locale: SupportedLocale }) {
 
 // ---------------------------------------------------------------------------
 
-/** A notice in the top lane for each achievement earned while playing. */
+/**
+ * Each achievement earned while playing, said once: a rank goes under the
+ * level-up burst, a place joins the title card of the level it names, the
+ * rest wait their turn in the top lane.
+ */
 export function AchievementNotices() {
   const { locale } = useI18n();
   const achievements = useJournalStore((state) => state.core?.achievements ?? null);
@@ -419,6 +431,24 @@ export function AchievementNotices() {
     for (const achievement of fresh) {
       const entry = achievementText(achievement, locale);
       if (!entry) continue;
+      if (isRankAchievement(achievement.id)) {
+        useHudStore.getState().setRankTitle(entry.text);
+        continue;
+      }
+      if (
+        PLACE_ACHIEVEMENTS.has(achievement.id) &&
+        amendNotification(
+          "level-title",
+          () => (
+            <>
+              <span aria-hidden="true">🏆</span> {entry.icon} {entry.text}
+            </>
+          ),
+          3200,
+        )
+      ) {
+        continue;
+      }
       notify({
         lane: "top",
         key: `achievement:${achievement.id}`,

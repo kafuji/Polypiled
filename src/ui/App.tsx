@@ -16,7 +16,6 @@ import { CreateCharacterDialog } from "./app/startup/CreateCharacterDialog";
 import { LoadingOverlay } from "./app/layout/LoadingOverlay";
 import { DesktopMessageLog } from "./app/messages/DesktopMessageLog";
 import { MobileMessageLog } from "./app/messages/MobileMessageLog";
-import { FloatingMessages } from "./app/messages/FloatingMessages";
 import { StatusBar } from "./app/status/StatusBar";
 import { ClientOptionsDialog } from "./app/settings/ClientOptionsDialog";
 import { ResetClientOptionsDialog } from "./app/settings/ResetClientOptionsDialog";
@@ -76,7 +75,6 @@ export default function App(): JSX.Element {
       <LoadingOverlay {...model.loadingOverlay} />
       <DesktopMessageLog {...model.desktopMessageLog} />
       <MobileMessageLog {...model.mobileMessageLog} />
-      <FloatingMessages {...model.floatingMessages} />
       <StatusBar {...model.statusBar} />
       <PlusHud {...model.plusHud} />
       <ClientOptionsDialog {...model.clientOptionsDialog} />

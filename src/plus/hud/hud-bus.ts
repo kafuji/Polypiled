@@ -87,6 +87,9 @@ interface HudStore {
   setHeldSearch: (state: { count: number; startedAt: number } | null) => void;
   stopReason: HudStopReason | null;
   setStopReason: (reason: HudStopReason | null) => void;
+  /** A rank title just earned (journal achievement), for the level-up burst; performance.now() ms. */
+  rankTitle: { readonly text: string; readonly at: number } | null;
+  setRankTitle: (text: string) => void;
 }
 
 export const useHudStore = create<HudStore>((set) => ({
@@ -94,8 +97,10 @@ export const useHudStore = create<HudStore>((set) => ({
   gameSerial: 0,
   heldSearch: null,
   setKnowledge: (knowledge) => set({ knowledge }),
-  bumpGameSerial: () => set((state) => ({ gameSerial: state.gameSerial + 1, knowledge: null })),
+  bumpGameSerial: () => set((state) => ({ gameSerial: state.gameSerial + 1, knowledge: null, rankTitle: null })),
   setHeldSearch: (heldSearch) => set({ heldSearch }),
   stopReason: null,
   setStopReason: (stopReason) => set({ stopReason }),
+  rankTitle: null,
+  setRankTitle: (text) => set({ rankTitle: { text, at: performance.now() } }),
 }));

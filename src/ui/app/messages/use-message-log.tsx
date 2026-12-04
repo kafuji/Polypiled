@@ -23,34 +23,7 @@ import {
 import { ResizableDesktopLogPanel } from "../../../plus/ui/message-log/ResizableDesktopLogPanel";
 import { classifyImportantMessage } from "../../../plus/hud/important-messages";
 
-export interface UseMessageLogStyleDependencies {
-  readonly clientOptions: Nh3dClientOptions;
-}
-
-/** Floating log text/timing and desktop/mobile log rendering */
-export function useMessageLogStyle(dependencies: UseMessageLogStyleDependencies) {
-  const {
-    clientOptions,
-  } = dependencies;
-
-  const floatingMessageTextStyle = useMemo(
-    () =>
-      ({
-        "--floating-message-fade-delay-ms": `${clientOptions.liveMessageDisplayTimeMs}ms`,
-        "--floating-message-fade-duration-ms": `${clientOptions.liveMessageFadeOutTimeMs}ms`,
-      }) as React.CSSProperties,
-    [
-      clientOptions.liveMessageDisplayTimeMs,
-      clientOptions.liveMessageFadeOutTimeMs,
-    ],
-  );
-  return {
-    floatingMessageTextStyle,
-  } as const;
-}
-
 export interface UseMessageLogEffectsDependencies {
-  readonly setFloatingMessageTiming: (delayMs: number, durationMs: number) => void;
   readonly clientOptions: Nh3dClientOptions;
   readonly setIsMobileLogVisible: React.Dispatch<React.SetStateAction<boolean>>;
 }
@@ -58,21 +31,9 @@ export interface UseMessageLogEffectsDependencies {
 /** Floating log text/timing and desktop/mobile log rendering */
 export function useMessageLogEffects(dependencies: UseMessageLogEffectsDependencies) {
   const {
-    setFloatingMessageTiming,
     clientOptions,
     setIsMobileLogVisible,
   } = dependencies;
-
-  useEffect(() => {
-    setFloatingMessageTiming(
-      clientOptions.liveMessageDisplayTimeMs,
-      clientOptions.liveMessageFadeOutTimeMs,
-    );
-  }, [
-    clientOptions.liveMessageDisplayTimeMs,
-    clientOptions.liveMessageFadeOutTimeMs,
-    setFloatingMessageTiming,
-  ]);
 
   useEffect(() => {
     if (!clientOptions.liveMessageLog) {

@@ -18,10 +18,6 @@ export function useGameSessionState() {
 
   const setPositionRequest = useGameStore((state) => state.setPositionRequest);
 
-  const setFloatingMessageTiming = useGameStore(
-    (state) => state.setFloatingMessageTiming,
-  );
-
   const setNewGamePrompt = useGameStore((state) => state.setNewGamePrompt);
 
   const setGameOver = useGameStore((state) => state.setGameOver);
@@ -31,8 +27,6 @@ export function useGameSessionState() {
   const statusText = useGameStore((state) => state.statusText);
 
   const gameMessages = useGameStore((state) => state.gameMessages);
-
-  const floatingMessages = useGameStore((state) => state.floatingMessages);
 
   const playerStats = useGameStore((state) => state.playerStats);
 
@@ -77,13 +71,11 @@ export function useGameSessionState() {
     adapter,
     setEngineController,
     setPositionRequest,
-    setFloatingMessageTiming,
     setNewGamePrompt,
     setGameOver,
     loadingVisible,
     statusText,
     gameMessages,
-    floatingMessages,
     playerStats,
     question,
     directionQuestion,
