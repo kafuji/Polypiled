@@ -6,7 +6,8 @@ import type { AgentAction } from "../agent/agent-session";
  * Worker-thread entry: one game per worker. Bundled by
  * scripts/headless/game-client.mjs, which also speaks this protocol:
  *   -> { id, method, params }  (start, observe, act, inventory, snapshot,
- *      reveal, wish, create_monster, teleport, level_teleport, map, travel)
+ *      reveal, wish, create_monster, teleport, level_teleport, map, travel,
+ *      save_files)
  *   <- { id, result } | { id, error }
  */
 
@@ -34,6 +35,7 @@ async function run(request: Request): Promise<unknown> {
     case "level_teleport": return game.levelTeleport(String(params.level ?? ""));
     case "map": return game.mapLevel();
     case "travel": return game.travel(Number(params.x), Number(params.y));
+    case "save_files": return game.saveFiles();
     default: throw new Error(`Unknown method ${request.method}`);
   }
 }
