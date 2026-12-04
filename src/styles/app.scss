@@ -165,8 +165,6 @@
   // The minimap sits just under the HUD, so HUD buttons near it stay usable.
   --nh3d-z-minimap: 1440;
   --nh3d-z-hud: 1450;
-  // The live message feed: over the HUD, under the stats bar and panels.
-  --nh3d-z-hud-feed: 1480;
   --nh3d-z-chrome: 1500;
   --nh3d-z-chrome-panel: 1900;
   // The hover label that follows the pointer over the map.
@@ -1473,60 +1471,172 @@ canvas {
 // Floating Messages
 // -----------------------------------------------------------------------------
 
+// Polypiled: the centre feed (src/plus/hud/CenterFeed.tsx). It sits in the
+// HUD layer, so 50% is the middle of the play area. Newest line at the
+// bottom, which stays near 35% of the height; the column grows upwards and
+// stops under the top lane (title card, achievements; it publishes
+// --nh3d-hud-top-lane-bottom while it shows something), clipping old lines.
 #floating-log-message-layer {
-  position: fixed;
+  --nh3d-center-feed-top: max(
+    calc(var(--nh3d-play-top, 52px) + 16px),
+    calc(var(--nh3d-hud-top-lane-bottom, 0px) + 8px)
+  );
+  --nh3d-center-feed-floor: max(35%, calc(var(--nh3d-center-feed-top) + 3em));
+  position: absolute;
   left: 50%;
-  top: 35%;
-  transform: translate(-50%, -100%);
-  width: min(92vw, 1100px);
+  top: var(--nh3d-center-feed-top);
+  bottom: calc(100% - var(--nh3d-center-feed-floor));
+  transform: translateX(-50%);
+  width: min(92%, 1100px);
   display: flex;
-  flex-direction: column-reverse;
+  flex-direction: column;
+  justify-content: flex-end;
   align-items: center;
-  gap: calc(8px * var(--nh3d-live-log-font-scale, 1));
+  gap: calc(6px * var(--nh3d-live-log-font-scale, 1));
+  overflow: hidden;
   pointer-events: none;
-  z-index: var(--nh3d-z-hud-feed);
 }
 
 .floating-message-container {
   position: relative;
+  flex: none;
+  max-width: 100%;
   pointer-events: none;
 }
 
 .floating-message-text {
-  --floating-message-fade-delay-ms: 1500ms;
   --floating-message-fade-duration-ms: 520ms;
-  --floating-message-rise-px: 44px;
-  opacity: 1;
+  --floating-message-rise-px: 24px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  column-gap: 10px;
+  max-width: 100%;
   color: #ffffff;
   font-family: var(--nh3d-ui-font-family, "Segoe UI", "SF Pro Text", "Helvetica Neue", Arial, sans-serif);
   font-size: nh3d-scale-live-log-font(clamp(14px, 1.4vw, 19px));
   font-weight: bold;
-  line-height: 1.2;
+  line-height: 1.25;
   text-align: center;
-  white-space: nowrap;
-  max-width: 92vw;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  transform: translateY(0);
   text-shadow:
     0 2px 3px rgba(0, 0, 0, 0.85),
     0 0 12px rgba(40, 180, 255, 0.55);
-  animation-name: nh3d-floating-message-rise;
-  animation-duration: var(--floating-message-fade-duration-ms);
-  animation-delay: var(--floating-message-fade-delay-ms);
-  animation-timing-function: ease-out;
-  animation-fill-mode: forwards;
-  will-change: transform, opacity;
+  animation: nh3d-center-feed-in 180ms ease-out both;
+
+  &.is-leaving {
+    animation: nh3d-floating-message-rise var(--floating-message-fade-duration-ms) ease-out forwards;
+  }
 
   @media (prefers-reduced-motion: reduce) {
     animation: none;
+
+    &.is-leaving {
+      animation: none;
+      opacity: 0;
+    }
   }
+}
+
+// Two lines at most; the full text is in the log.
+.nh3d-center-feed-text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+  min-width: 0;
 }
 
 .floating-message-text .nh3d-reference-original {
   display: block;
   white-space: normal;
   font-size: 0.8em;
+}
+
+// Important lines: the same line, drawn as a banner.
+.nh3d-center-feed-banner {
+  padding: 6px 26px;
+  border-radius: 6px;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+  background: linear-gradient(90deg, transparent, rgba(30, 40, 60, 0.88) 12%, rgba(30, 40, 60, 0.88) 88%, transparent);
+
+  &.is-deadly {
+    background: linear-gradient(90deg, transparent, rgba(120, 10, 16, 0.9) 12%, rgba(120, 10, 16, 0.9) 88%, transparent);
+  }
+
+  &.is-danger {
+    background: linear-gradient(90deg, transparent, rgba(110, 50, 10, 0.88) 12%, rgba(110, 50, 10, 0.88) 88%, transparent);
+  }
+
+  &.is-good {
+    background: linear-gradient(90deg, transparent, rgba(16, 80, 44, 0.86) 12%, rgba(16, 80, 44, 0.86) 88%, transparent);
+  }
+
+  &:not(.is-leaving) {
+    animation: nh3d-center-feed-banner-in 320ms ease-out both;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &:not(.is-leaving) {
+      animation: none;
+    }
+  }
+}
+
+// Lines the column has no room for (CenterFeed.tsx hides the oldest plain ones first).
+.floating-message-container.is-clipped {
+  display: none;
+}
+
+.nh3d-center-feed-icon {
+  font-size: 1.15em;
+}
+
+// What helps against the condition the line is about (condition-help.ts).
+.nh3d-center-feed-cure {
+  flex-basis: 100%;
+  font-size: 0.75em;
+  font-weight: normal;
+  opacity: 0.92;
+}
+
+.nh3d-center-feed-overflow {
+  // Out of the flow: what fits in the column must not depend on it.
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  padding: 0 10px;
+  border-radius: 10px;
+  background: rgba(0, 0, 0, 0.55);
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+@keyframes nh3d-center-feed-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes nh3d-center-feed-banner-in {
+  0% {
+    opacity: 0;
+    transform: scaleX(0.7);
+  }
+  60% {
+    opacity: 1;
+    transform: scaleX(1.03);
+  }
+  100% {
+    transform: none;
+  }
 }
 
 @keyframes nh3d-floating-message-rise {
@@ -1544,7 +1654,7 @@ canvas {
 // black so the text stays readable over the bright glyph grid. The
 // background sits on the same element as the rise/fade animation, so it
 // fades out together with the message.
-.nh3d-floating-log-terminal .floating-message-text {
+.nh3d-floating-log-terminal .floating-message-text:not(.nh3d-center-feed-banner) {
   background: rgba(0, 0, 0, 0.5);
   border-radius: 6px;
   padding: calc(2px * var(--nh3d-ui-font-scale, 1))

@@ -1,9 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import { TranslationProvider } from "../../../i18n";
-import { defaultNh3dClientOptions } from "../../../game/ui-types";
 import { GameMessageText } from "./GameMessageText";
-import { FloatingMessages } from "./FloatingMessages";
+import { CenterFeedLine } from "../../../plus/hud/CenterFeed";
 
 describe("reference translations in the message UI", () => {
   it("marks the reference and provides the original in a disclosure", () => {
@@ -19,11 +18,7 @@ describe("reference translations in the message UI", () => {
   it("retains the original in floating references even if the log is unavailable", () => {
     const html = renderToStaticMarkup(
       <TranslationProvider initialLocale="ja">
-        <FloatingMessages
-          clientOptions={{ ...defaultNh3dClientOptions, liveMessageLog: false }}
-          floatingMessages={[{ id: 1, text: "It's a wall." }]}
-          floatingMessageTextStyle={{}}
-        />
+        <CenterFeedLine line={{ id: 1, text: "It's a wall.", important: null, leaving: false }} locale="ja" />
       </TranslationProvider>,
     );
     expect(html).toContain("参考訳");

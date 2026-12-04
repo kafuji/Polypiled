@@ -109,60 +109,6 @@
 .nh3d-message-log-important.is-good .nh3d-message-log-text { color: #9ff0b5; }
 .nh3d-message-log-important.is-notice .nh3d-message-log-text { color: #ffe59a; }
 
-/* ---- Banners -------------------------------------------------------- */
-
-.nh3d-hud-banners {
-  position: absolute;
-  top: 34%;
-  left: 50%;
-  transform: translateX(-50%);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  width: min(92vw, 720px);
-}
-
-.nh3d-hud-banner {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 9px 22px;
-  border-radius: 6px;
-  font-size: 19px;
-  font-weight: bold;
-  text-align: center;
-  color: #fff;
-  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
-  background: linear-gradient(90deg, transparent, rgba(30, 40, 60, 0.88) 14%, rgba(30, 40, 60, 0.88) 86%, transparent);
-  animation: nh3d-hud-banner-in 2800ms ease both;
-}
-
-.nh3d-hud-banner.is-deadly {
-  background: linear-gradient(90deg, transparent, rgba(120, 10, 16, 0.9) 14%, rgba(120, 10, 16, 0.9) 86%, transparent);
-  animation-duration: 4200ms;
-}
-
-.nh3d-hud-banner.is-danger {
-  background: linear-gradient(90deg, transparent, rgba(110, 50, 10, 0.88) 14%, rgba(110, 50, 10, 0.88) 86%, transparent);
-}
-
-.nh3d-hud-banner.is-good {
-  background: linear-gradient(90deg, transparent, rgba(16, 80, 44, 0.86) 14%, rgba(16, 80, 44, 0.86) 86%, transparent);
-}
-
-.nh3d-hud-banner-icon {
-  font-size: 22px;
-}
-
-@keyframes nh3d-hud-banner-in {
-  0% { opacity: 0; transform: scaleX(0.6); }
-  8% { opacity: 1; transform: scaleX(1.03); }
-  14% { transform: scaleX(1); }
-  80% { opacity: 1; }
-  100% { opacity: 0; }
-}
-
 /* ---- Condition notices ---------------------------------------------- */
 
 .nh3d-hud-notice {
@@ -200,21 +146,26 @@
 
 /* ---- Level title cards ---------------------------------------------- */
 
+/* An entry of the top lane; it fades with its own lifetime, which grows
+   when an achievement joins it (notification-host.tsx). */
 .nh3d-hud-title-card {
-  position: absolute;
-  top: 18%;
-  left: 50%;
-  transform: translateX(-50%);
+  flex: none;
+  max-width: 100%;
   text-align: center;
   color: #f1e7cf;
   text-shadow: 0 2px 8px rgba(0, 0, 0, 0.95), 0 0 2px #000;
-  animation: nh3d-hud-title-card 2600ms ease both;
-  white-space: nowrap;
+  animation: nh3d-hud-title-card var(--nh3d-hud-entry-ttl, 2600ms) ease both;
 }
 
 .nh3d-hud-title-card.is-special {
   color: #ffe3a3;
-  animation-duration: 3600ms;
+}
+
+.nh3d-hud-title-card .nh3d-hud-lane-extra {
+  margin-top: 6px;
+  font-size: clamp(13px, 1.5vw, 16px);
+  letter-spacing: 0.06em;
+  color: #ffefc0;
 }
 
 .nh3d-hud-title-card-title {
@@ -380,7 +331,6 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .nh3d-hud-banner,
   .nh3d-hud-notice,
   .nh3d-hud-title-card,
   .nh3d-hud-level-up-text,
@@ -830,3 +780,11 @@
   background: rgba(255, 255, 255, 0.05);
 }
 .nh3d-death-recap-review.is-error { color: #ff9a8a; }
+
+/* Polypiled: the rank title earned with a level, under the level-up text. */
+.nh3d-hud-level-up-rank {
+  margin-top: 4px;
+  font-size: 16px;
+  font-weight: normal;
+  letter-spacing: 0.04em;
+}

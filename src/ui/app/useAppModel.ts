@@ -87,7 +87,6 @@ import {
   useQuestionFocus,
 } from "./prompts/use-question";
 import {
-  useMessageLogStyle,
   useMessageLogEffects,
   useMessageLogView,
 } from "./messages/use-message-log";
@@ -607,13 +606,11 @@ export function useAppModel() {
     adapter,
     setEngineController,
     setPositionRequest,
-    setFloatingMessageTiming,
     setNewGamePrompt,
     setGameOver,
     loadingVisible,
     statusText,
     gameMessages,
-    floatingMessages,
     playerStats,
     question,
     directionQuestion,
@@ -681,12 +678,6 @@ export function useAppModel() {
     get displayedInfoMenu() { return displayedInfoMenu; },
     get playerStats() { return playerStats; },
     get characterSheetInterceptionArmed() { return characterSheetInterceptionArmed; },
-  });
-
-  const {
-    floatingMessageTextStyle,
-  } = useMessageLogStyle({
-    get clientOptions() { return clientOptions; },
   });
 
   const {
@@ -1198,7 +1189,6 @@ export function useAppModel() {
   });
 
   useMessageLogEffects({
-    get setFloatingMessageTiming() { return setFloatingMessageTiming; },
     get clientOptions() { return clientOptions; },
     get setIsMobileLogVisible() { return setIsMobileLogVisible; },
   });
@@ -2058,11 +2048,6 @@ export function useAppModel() {
       isMobileLogVisible,
       clientOptions,
       statsBarHeight,
-    },
-    floatingMessages: {
-      clientOptions,
-      floatingMessages,
-      floatingMessageTextStyle,
     },
     statusBar: {
       startup,

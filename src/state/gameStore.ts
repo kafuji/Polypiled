@@ -1,5 +1,6 @@
 import { create } from "zustand";
 import { shallow } from "zustand/shallow";
+import { pushCenterLine } from "../plus/hud/center-feed";
 import type { FloorHere } from "../runtime/floor-here";
 import type { InventoryState } from "../runtime/inventory-state";
 import type { InventoryProcedureState } from "../game/engine/ui/inventory-procedures";
@@ -20,11 +21,6 @@ import {
   createEmptyGameOverPostmortemReports,
   createEmptyRunTelemetrySnapshot,
 } from "../game/ui-types";
-
-export type FloatingMessage = {
-  id: number;
-  text: string;
-};
 
 export const defaultPlayerStats: PlayerStatsSnapshot = {
   name: "Adventurer",
@@ -64,9 +60,6 @@ type GameStore = {
   gameMessageTurns: readonly (number | null)[];
   /** Damage each entry of `gameMessages` stands for (same order); null for none. */
   gameMessageDamage: readonly (GameMessageDamage | null)[];
-  floatingMessages: FloatingMessage[];
-  floatingMessageFadeDelayMs: number;
-  floatingMessageFadeDurationMs: number;
   playerStats: PlayerStatsSnapshot;
   question: QuestionDialogState | null;
   directionQuestion: string | null;
@@ -89,7 +82,6 @@ type GameStore = {
   newGamePrompt: NewGamePromptState;
   gameOver: GameOverState;
   engineController: Nethack3DEngineController | null;
-  nextFloatingMessageId: number;
   setLoadingVisible: (visible: boolean) => void;
   setUiBlockingVisible: (visible: boolean) => void;
   setStatusText: (text: string) => void;
@@ -99,9 +91,8 @@ type GameStore = {
     turns?: readonly (number | null)[],
     damage?: readonly (GameMessageDamage | null)[],
   ) => void;
+  /** A message passing through the centre feed (src/plus/hud/center-feed.ts). */
   pushFloatingMessage: (message: string) => void;
-  removeFloatingMessage: (id: number) => void;
-  setFloatingMessageTiming: (delayMs: number, durationMs: number) => void;
   setPlayerStats: (stats: PlayerStatsSnapshot) => void;
   setQuestion: (question: QuestionDialogState | null) => void;
   setDirectionQuestion: (text: string | null) => void;
@@ -122,11 +113,6 @@ type GameStore = {
   setEngineController: (controller: Nethack3DEngineController | null) => void;
 };
 
-const defaultFloatingMessageFadeDelayMs = 1500;
-const defaultFloatingMessageFadeDurationMs = 520;
-const floatingMessageLifetimeBufferMs = 80;
-const maxFloatingMessages = 12;
-
 export const useGameStore = create<GameStore>((set, get) => ({
   loadingVisible: true,
   uiBlockingVisible: false,
@@ -136,9 +122,6 @@ export const useGameStore = create<GameStore>((set, get) => ({
   gameMessages: [],
   gameMessageTurns: [],
   gameMessageDamage: [],
-  floatingMessages: [],
-  floatingMessageFadeDelayMs: defaultFloatingMessageFadeDelayMs,
-  floatingMessageFadeDurationMs: defaultFloatingMessageFadeDurationMs,
   playerStats: { ...defaultPlayerStats },
   question: null,
   directionQuestion: null,
@@ -169,7 +152,6 @@ export const useGameStore = create<GameStore>((set, get) => ({
     telemetry: createEmptyRunTelemetrySnapshot(),
   },
   engineController: null,
-  nextFloatingMessageId: 1,
   setLoadingVisible: (visible) => {
     if (get().loadingVisible === visible) return;
     set({ loadingVisible: visible });
@@ -198,48 +180,7 @@ export const useGameStore = create<GameStore>((set, get) => ({
     ) return;
     set({ gameMessages: messages, gameMessageTurns: turns, gameMessageDamage: damage });
   },
-  pushFloatingMessage: (message) => {
-    const trimmed = (message || "").replace(/\s+/g, " ").trim();
-    if (!trimmed) {
-      return;
-    }
-    const id = get().nextFloatingMessageId;
-    set((state) => ({
-      nextFloatingMessageId: id + 1,
-      floatingMessages: [
-        { id, text: trimmed },
-        ...state.floatingMessages,
-      ].slice(0, maxFloatingMessages),
-    }));
-    if (typeof window !== "undefined") {
-      const fadeDelayMs = Math.max(250, Math.round(get().floatingMessageFadeDelayMs));
-      const fadeDurationMs = Math.max(
-        120,
-        Math.round(get().floatingMessageFadeDurationMs),
-      );
-      const lifetimeMs =
-        fadeDelayMs + fadeDurationMs + floatingMessageLifetimeBufferMs;
-      window.setTimeout(() => {
-        get().removeFloatingMessage(id);
-      }, lifetimeMs);
-    }
-  },
-  removeFloatingMessage: (id) => {
-    if (!get().floatingMessages.some(entry => entry.id === id)) return;
-    set((state) => ({
-      floatingMessages: state.floatingMessages.filter(
-        (entry) => entry.id !== id,
-      ),
-    }));
-  },
-  setFloatingMessageTiming: (delayMs, durationMs) => {
-    const normalizedDelayMs = Math.max(250, Math.round(delayMs));
-    const normalizedDurationMs = Math.max(120, Math.round(durationMs));
-    set({
-      floatingMessageFadeDelayMs: normalizedDelayMs,
-      floatingMessageFadeDurationMs: normalizedDurationMs,
-    });
-  },
+  pushFloatingMessage: (message) => pushCenterLine(message),
   setPlayerStats: (stats) => {
     // Runtime callbacks still run synchronously in full. Identical HUD values
     // retain their reference so the App hooks and layout effects can stay idle.

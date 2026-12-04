@@ -22,16 +22,17 @@
   zoom: 1 !important; --nh3d-ui-font-scale: 1 !important;
   box-shadow: none !important;
 }
+/* Polypiled: the centre feed (CenterFeed.tsx) is a column whose newest line
+   sits at its floor; in XR the column ends at the middle of the view. */
 :root.nh3d-webxr-active .floating-message-container {
-  left: 50%;
-  right: auto;
   width: 64vw;
   max-width: 64vw;
-  transform: translateX(-50%);
 }
 :root.nh3d-webxr-active .floating-message-text { max-width: 100%; }
 :root.nh3d-webxr-active #floating-log-message-layer {
-  top: 50%; zoom: 0.5;
+  --nh3d-center-feed-top: 12%;
+  --nh3d-center-feed-floor: 50%;
+  zoom: 0.5;
   --nh3d-live-log-font-scale: 1;
 }
 :root.nh3d-webxr-active .top-left-ui,
