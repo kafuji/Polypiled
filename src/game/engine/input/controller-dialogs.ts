@@ -453,7 +453,8 @@ export class ControllerDialogs {
   getTopControllerOverlayElement(): HTMLElement | null {
     const candidates = Array.from(
       document.querySelectorAll<HTMLElement>(
-        ".nh3d-dialog.is-visible, #position-dialog.is-visible, .nh3d-context-menu.is-visible, .nh3d-fps-crosshair-context.is-visible, .nh3d-mobile-actions-sheet, .nh3d-inventory-screen, .nh3d-invs-menu",
+        // Polypiled: [data-nh3d-modal] is the client's own dialogs (PlusModal).
+        ".nh3d-dialog.is-visible, #position-dialog.is-visible, .nh3d-context-menu.is-visible, .nh3d-fps-crosshair-context.is-visible, .nh3d-mobile-actions-sheet, .nh3d-inventory-screen, .nh3d-invs-menu, [data-nh3d-modal]",
       ),
     );
     if (candidates.length === 0) {

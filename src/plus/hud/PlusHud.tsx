@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import type { Nh3dClientOptions, PlayerStatsSnapshot } from "../../game/ui-types";
 import type { PlayerStatusBadge } from "../../ui/app/status/conditions";
 import { useGameStore } from "../../state/gameStore";
@@ -17,6 +17,10 @@ import { featuresOf, setAtlasOwner, useAtlasStore } from "./level-atlas";
 import { AchievementNotices, JournalButton, JournalDialog } from "./Journal";
 import { recordJournalMessage, setJournalOwner } from "./journal-store";
 import { TERRAIN_HINTS, loadSeenHints, resolveMessageHint, saveSeenHints, type FirstHint } from "./first-hints";
+import { hudTimeout, setHudPauseReason } from "./hud-clock";
+import { clearNotifications, HudLaneView, notify } from "./notification-host";
+import { usePlusModalOpen } from "../../state/plus-modals";
+import { portraitSnapshot, subscribePortrait } from "../portrait-dialog/store";
 import "./hud.css";
 
 /**
@@ -35,8 +39,15 @@ export interface PlusHudProps {
 
 export function PlusHud(props: PlusHudProps) {
   if (!props.active) return null;
+  return <PlusHudLayer {...props} />;
+}
+
+function PlusHudLayer(props: PlusHudProps) {
+  const paused = useHudPause(props.hidden);
+  const gameSerial = useHudStore((state) => state.gameSerial);
+  useEffect(() => clearNotifications, [gameSerial]);
   return (
-    <div className={`nh3d-hud-layer${props.hidden ? " is-hidden" : ""}`}>
+    <div className={`nh3d-hud-layer${props.hidden ? " is-hidden" : ""}${paused ? " is-paused" : ""}`}>
       {props.clientOptions.hudLowHpPulse ? <LowHpPulse stats={props.playerStats} /> : null}
       <LevelUpBurst level={props.playerStats.level} />
       {props.clientOptions.hudLevelTitleCards ? <LevelTitleCard dungeon={props.playerStats.dungeon} /> : null}
@@ -55,10 +66,35 @@ export function PlusHud(props: PlusHudProps) {
       <JournalButton />
       <JournalDialog />
       <AchievementNotices />
+      <HudLaneView lane="top" live="polite" />
+      <HudLaneView lane="right" />
       {props.clientOptions.hudFirstTimeHints ? <FirstTimeHints /> : null}
       {props.clientOptions.hudImpactEffects ? <ImpactFeel maxHp={props.playerStats.maxHp} /> : null}
     </div>
   );
+}
+
+/**
+ * Holds the HUD clock while the HUD cannot be seen: the pause menu, a client
+ * dialog, a conversation page. Returns whether it is held.
+ */
+function useHudPause(hidden: boolean): boolean {
+  const modalOpen = usePlusModalOpen();
+  const portraitOpen = useSyncExternalStore(subscribePortrait, () => portraitSnapshot() !== null, () => false);
+  useEffect(() => {
+    setHudPauseReason("hidden", hidden);
+    setHudPauseReason("plus-modal", modalOpen);
+    setHudPauseReason("portrait", portraitOpen);
+  }, [hidden, modalOpen, portraitOpen]);
+  useEffect(
+    () => () => {
+      setHudPauseReason("hidden", false);
+      setHudPauseReason("plus-modal", false);
+      setHudPauseReason("portrait", false);
+    },
+    [],
+  );
+  return hidden || modalOpen || portraitOpen;
 }
 
 // ---------------------------------------------------------------------------
@@ -75,16 +111,25 @@ let nextBannerId = 1;
 function MessageBanners() {
   const { locale } = useI18n();
   const [banners, setBanners] = useState<readonly Banner[]>([]);
-  useEffect(() => onHudMessage((text) => {
-    const important = classifyImportantMessage(text);
-    if (!important) return;
-    const banner: Banner = { id: nextBannerId++, text, icon: important.icon, kind: important.kind };
-    setBanners((current) => [...current.filter((entry) => entry.text !== text), banner].slice(-3));
-    const lifetime = important.kind === "deadly" ? 4200 : 2800;
-    window.setTimeout(() => {
-      setBanners((current) => current.filter((entry) => entry.id !== banner.id));
-    }, lifetime);
-  }), []);
+  useEffect(() => {
+    const timers = new Set<() => void>();
+    const off = onHudMessage((text) => {
+      const important = classifyImportantMessage(text);
+      if (!important) return;
+      const banner: Banner = { id: nextBannerId++, text, icon: important.icon, kind: important.kind };
+      setBanners((current) => [...current.filter((entry) => entry.text !== text), banner].slice(-3));
+      const lifetime = important.kind === "deadly" ? 4200 : 2800;
+      const cancel = hudTimeout(() => {
+        timers.delete(cancel);
+        setBanners((current) => current.filter((entry) => entry.id !== banner.id));
+      }, lifetime);
+      timers.add(cancel);
+    });
+    return () => {
+      off();
+      for (const cancel of timers) cancel();
+    };
+  }, []);
   if (banners.length === 0) return null;
   return (
     <div className="nh3d-hud-banners" aria-live="assertive">
@@ -100,47 +145,46 @@ function MessageBanners() {
 
 // ---------------------------------------------------------------------------
 
-interface ConditionNotice {
-  readonly id: number;
-  readonly badge: PlayerStatusBadge;
-}
+/** A condition that came back this soon after its last notice is not news again. */
+const CONDITION_NOTICE_COOLDOWN_MS = 60_000;
 
-let nextNoticeId = 1;
-
+/** New conditions go to the right lane of the notification host. */
 function ConditionNotices({ badges }: { badges: readonly PlayerStatusBadge[] }) {
   const { locale } = useI18n();
   const previous = useRef<Set<string> | null>(null);
-  const [notices, setNotices] = useState<readonly ConditionNotice[]>([]);
+  const lastShown = useRef(new Map<string, number>());
   useEffect(() => {
     const keys = new Set(badges.map((badge) => badge.key ?? badge.label));
     const before = previous.current;
     previous.current = keys;
     if (!before) return; // the first status of a session is not news
-    const fresh = badges.filter((badge) => !before.has(badge.key ?? badge.label) && isConditionWorthANotice(badge.key));
-    if (fresh.length === 0) return;
-    const added = fresh.map((badge) => ({ id: nextNoticeId++, badge }));
-    setNotices((current) => [...current, ...added].slice(-4));
-    for (const notice of added) {
-      window.setTimeout(() => setNotices((current) => current.filter((entry) => entry.id !== notice.id)), 3600);
-    }
-  }, [badges]);
-  if (notices.length === 0) return null;
-  return (
-    <div className="nh3d-hud-notices">
-      {notices.map(({ id, badge }) => {
-        const help = resolveConditionHelp(badge.key);
-        const text = help ? (locale === "ja" ? help.ja : help.en) : null;
-        return (
-          <div className={`nh3d-hud-notice is-${badge.severity}`} key={id}>
+    const now = performance.now();
+    for (const badge of badges) {
+      const key = badge.key ?? badge.label;
+      if (before.has(key) || !isConditionWorthANotice(badge.key)) continue;
+      const last = lastShown.current.get(key);
+      if (last !== undefined && now - last < CONDITION_NOTICE_COOLDOWN_MS) continue;
+      lastShown.current.set(key, now);
+      const help = resolveConditionHelp(badge.key);
+      const text = help ? (locale === "ja" ? help.ja : help.en) : null;
+      const label = translateStatusBadgeLabel(badge.label, locale);
+      notify({
+        lane: "right",
+        key: `condition:${key}`,
+        ttlMs: 3600,
+        className: `nh3d-hud-notice is-${badge.severity}`,
+        render: () => (
+          <>
             <div className="nh3d-hud-notice-title">
-              <span aria-hidden="true">{help?.icon ?? "•"}</span> {translateStatusBadgeLabel(badge.label, locale)}
+              <span aria-hidden="true">{help?.icon ?? "•"}</span> {label}
             </div>
             {text ? <div className="nh3d-hud-notice-body">{text.what}</div> : null}
-          </div>
-        );
-      })}
-    </div>
-  );
+          </>
+        ),
+      });
+    }
+  }, [badges, locale]);
+  return null;
 }
 
 // ---------------------------------------------------------------------------
@@ -176,8 +220,7 @@ function LevelTitleCard({ dungeon }: { dungeon: string }) {
     if (!newSpecial && !newLevel) return;
     const id = Date.now();
     setCard({ ...title, id });
-    const timer = window.setTimeout(() => setCard((current) => (current?.id === id ? null : current)), title.special ? 3600 : 2600);
-    return () => window.clearTimeout(timer);
+    return hudTimeout(() => setCard((current) => (current?.id === id ? null : current)), title.special ? 3600 : 2600);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [key, special, gameSerial]);
   if (!card) return null;
@@ -221,8 +264,7 @@ function LevelUpBurst({ level }: { level: number }) {
     if (before === null || level <= before) return;
     const id = Date.now();
     setBurst({ id, level });
-    const timer = window.setTimeout(() => setBurst((current) => (current?.id === id ? null : current)), 2200);
-    return () => window.clearTimeout(timer);
+    return hudTimeout(() => setBurst((current) => (current?.id === id ? null : current)), 2200);
   }, [level, gameSerial]);
   if (!burst) return null;
   return (
@@ -389,8 +431,7 @@ function StopReasonNote() {
   useEffect(() => {
     if (!reason) return;
     setVisible(true);
-    const timer = window.setTimeout(() => setVisible(false), 2600);
-    return () => window.clearTimeout(timer);
+    return hudTimeout(() => setVisible(false), 2600);
   }, [reason]);
   if (!reason || !visible) return null;
   const ja = locale === "ja";
@@ -433,16 +474,25 @@ function JournalSync({ name }: { readonly name: string }) {
 function FirstTimeHints() {
   const { locale } = useI18n();
   const seen = useRef<Set<string> | null>(null);
+  const offered = useRef(new Set<string>());
   const [queue, setQueue] = useState<readonly FirstHint[]>([]);
   const levels = useAtlasStore((state) => state.levels);
   const currentKey = useAtlasStore((state) => state.currentKey);
 
   const offer = (hint: FirstHint): void => {
     const known = seen.current ?? (seen.current = loadSeenHints());
-    if (known.has(hint.id)) return;
-    known.add(hint.id);
-    saveSeenHints(known);
+    if (known.has(hint.id) || offered.current.has(hint.id)) return;
+    offered.current.add(hint.id);
     setQueue((current) => [...current, hint]);
+  };
+  // A hint counts as seen once it was on screen for its time or closed by hand.
+  const finish = (hint: FirstHint): void => {
+    const known = seen.current ?? (seen.current = loadSeenHints());
+    if (!known.has(hint.id)) {
+      known.add(hint.id);
+      saveSeenHints(known);
+    }
+    setQueue((current) => (current[0]?.id === hint.id ? current.slice(1) : current));
   };
 
   useEffect(() => onHudMessage((text) => {
@@ -464,8 +514,8 @@ function FirstTimeHints() {
   const hint = queue[0];
   useEffect(() => {
     if (!hint) return;
-    const timer = window.setTimeout(() => setQueue((current) => current.slice(1)), 9000);
-    return () => window.clearTimeout(timer);
+    return hudTimeout(() => finish(hint), 9000);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [hint]);
   if (!hint) return null;
   const ja = locale === "ja";
@@ -480,7 +530,7 @@ function FirstTimeHints() {
         type="button"
         className="nh3d-hud-hint-close"
         title={ja ? "閉じる（設定の「はじめてのヒント」で止められます）" : "Close (turn hints off with \"First-time hints\" in Options)"}
-        onClick={() => setQueue((current) => current.slice(1))}
+        onClick={() => finish(hint)}
       >
         ✕
       </button>

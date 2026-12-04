@@ -1,4 +1,6 @@
 import type * as React from "react";
+import { useCallback, useRef } from "react";
+import { trackElementEdge } from "../../../game/helpers/track-element-edge";
 import { useI18n } from "../../../i18n";
 import { translateGroundObject } from "../../../i18n/game-ground";
 import { translateRuntimeText } from "../../../i18n/runtime-text";
@@ -48,6 +50,14 @@ export function FloorPanelView({
   floorHere,
 }: FloorPanelProps & { floorHere: FloorHere | null }) {
   const { locale } = useI18n();
+  // Polypiled: notes at the bottom centre of the HUD stay above this panel.
+  const untrack = useRef<(() => void) | null>(null);
+  const panelRef = useCallback((element: HTMLElement | null) => {
+    untrack.current?.();
+    untrack.current = element
+      ? trackElementEdge(element, "--nh3d-floor-panel-top-inset", (rect) => window.innerHeight - rect.top)
+      : null;
+  }, []);
   const status = statusText.trim() ? translateRuntimeText(statusText.trim(), locale) : "";
   if (!visible || (!floorHere && !status)) return null;
   const shown = floorHere ? floorHere.objects.slice(0, FLOOR_PANEL_MAX_OBJECTS) : [];
@@ -56,7 +66,7 @@ export function FloorPanelView({
   const trap = floorHere?.trap ? translateGroundObject(floorHere.trap, locale) : "";
   const hasDetails = !!floorHere && (!!floorHere.engraving || floorHere.hidden || floorHere.count > 0);
   return (
-    <aside id="game-status" className="nh3d-floor-panel" aria-label={t.floorPanel.label} aria-live="polite">
+    <aside ref={panelRef} id="game-status" className="nh3d-floor-panel" aria-label={t.floorPanel.label} aria-live="polite">
       {hasDetails && floorHere ? (
         <div className="nh3d-floor-panel-details">
           {floorHere.engraving ? (

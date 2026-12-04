@@ -1,0 +1,18 @@
+/* Polypiled: the frame of the client's own dialogs (PlusModal.tsx). */
+
+.nh3d-plus-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--nh3d-z-plus-modal, 2100);
+  background: rgba(0, 0, 0, 0.55);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.nh3d-plus-modal {
+  display: flex;
+  max-width: 100%;
+  max-height: 100%;
+  outline: none;
+}

@@ -156,6 +156,43 @@
   }
 }
 
+// Polypiled: one stacking scale for the client. Layers that must sit in a
+// fixed order against each other take their z-index from here instead of a
+// literal, so two of them can no longer tie and fall back to DOM order.
+:root {
+  --nh3d-z-terminal-gutter: 900;
+  --nh3d-z-overlay: 1000;
+  // The minimap sits just under the HUD, so HUD buttons near it stay usable.
+  --nh3d-z-minimap: 1440;
+  --nh3d-z-hud: 1450;
+  // The live message feed: over the HUD, under the stats bar and panels.
+  --nh3d-z-hud-feed: 1480;
+  --nh3d-z-chrome: 1500;
+  --nh3d-z-chrome-panel: 1900;
+  // The hover label that follows the pointer over the map.
+  --nh3d-z-world-label: 1990;
+  --nh3d-z-dialog: 2000;
+  // The client's own dialogs (PlusModal): above game dialogs they open from.
+  --nh3d-z-plus-modal: 2100;
+  --nh3d-z-agent: 2600;
+  --nh3d-z-tooltip: 2700;
+  --nh3d-z-system: 4000;
+
+  // The rectangle the game is played in, for HUD layout. Right: the
+  // terminal log gutter or the landscape touch action rail.
+  --nh3d-terminal-gutter-inset: 0px;
+  --nh3d-play-right: max(
+    var(--nh3d-terminal-gutter-inset),
+    var(--nh3d-mobile-landscape-action-rail-clearance, 0px)
+  );
+  --nh3d-play-top: calc(
+    var(--nh3d-safe-area-top) + var(--nh3d-stats-bar-height, 52px)
+  );
+  // Published by the engine (minimap.ts) and FloorPanel while shown.
+  --nh3d-minimap-bottom: var(--nh3d-play-top);
+  --nh3d-floor-panel-top-inset: 0px;
+}
+
 :root.nh3d-mobile-browser-mode {
   --nh3d-mobile-bottom-bar-bottom-offset: 0px;
 }
@@ -463,6 +500,8 @@ select {
 // Keeping the renderer's host out of this area also makes the terminal camera
 // fit against the actual gameplay rectangle instead of rendering behind UI.
 :root.nh3d-terminal-desktop-gutter {
+  --nh3d-terminal-gutter-inset: var(--nh3d-terminal-log-gutter-width);
+
   .nh3d-canvas-root {
     right: var(--nh3d-terminal-log-gutter-width);
   }
@@ -500,7 +539,7 @@ select {
   background: #030303;
   border-left: 1px solid rgba(190, 205, 220, 0.28);
   box-shadow: -8px 0 18px rgba(0, 0, 0, 0.38);
-  z-index: 900;
+  z-index: var(--nh3d-z-terminal-gutter);
 }
 
 canvas {
@@ -510,7 +549,7 @@ canvas {
 .ui-overlay {
   position: fixed;
   pointer-events: none;
-  z-index: 1000;
+  z-index: var(--nh3d-z-overlay);
 }
 
 .is-hidden {
@@ -600,7 +639,7 @@ canvas {
     0 8px 18px rgba(0, 0, 0, 0.42);
   backdrop-filter: blur(2px);
   overflow: hidden;
-  z-index: 1450;
+  z-index: var(--nh3d-z-minimap);
   pointer-events: auto;
   touch-action: none;
   user-select: none;
@@ -1030,7 +1069,7 @@ canvas {
   color: var(--nh3d-ui-accent);
   font-size: nh3d-scale-font(20px);
   text-align: center;
-  z-index: 4000;
+  z-index: var(--nh3d-z-system);
   outline: none;
 }
 
@@ -1058,7 +1097,7 @@ canvas {
   color: var(--nh3d-ui-text);
   padding: 8px 15px;
   font-size: nh3d-scale-font(14px);
-  z-index: 1500;
+  z-index: var(--nh3d-z-chrome);
   border-bottom: 2px solid var(--nh3d-ui-border-strong);
   display: flex;
   align-items: center;
@@ -1445,7 +1484,7 @@ canvas {
   align-items: center;
   gap: calc(8px * var(--nh3d-live-log-font-scale, 1));
   pointer-events: none;
-  z-index: 1600;
+  z-index: var(--nh3d-z-hud-feed);
 }
 
 .floating-message-container {
@@ -1945,7 +1984,7 @@ canvas {
   color: var(--nh3d-ui-text);
   padding: 20px;
   border-radius: 10px;
-  z-index: 2000;
+  z-index: var(--nh3d-z-dialog);
   font-family: var(--nh3d-ui-font-family, "Courier New", monospace);
   display: none;
   overflow-x: hidden;
@@ -9667,7 +9706,7 @@ button.nh3d-technique-row {
   position: fixed;
   left: calc(10px + env(safe-area-inset-left));
   bottom: calc(10px + var(--nh3d-safe-area-bottom));
-  z-index: 1900;
+  z-index: var(--nh3d-z-chrome-panel);
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -9686,7 +9725,7 @@ button.nh3d-technique-row {
   left: 50%;
   bottom: calc(10px + var(--nh3d-safe-area-bottom));
   transform: translateX(-50%);
-  z-index: 1900;
+  z-index: var(--nh3d-z-chrome-panel);
   width: max-content;
   max-width: min(560px, calc(100vw - 2 * 260px));
   box-sizing: border-box;
@@ -9843,7 +9882,7 @@ button.nh3d-technique-row {
   left: 0;
   right: 0;
   bottom: var(--nh3d-mobile-bottom-bar-bottom-offset, 0px);
-  z-index: 1900;
+  z-index: var(--nh3d-z-chrome-panel);
   display: flex;
   gap: 6px;
   padding: 6px 8px;
