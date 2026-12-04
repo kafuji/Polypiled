@@ -8,7 +8,7 @@ it("restores the original default buttons in their original order", () => {
   expect(normalizeActionLayout(null)).toEqual(defaultActionLayout);
   expect(defaultActionLayout.mobileHotbar).toEqual(["character", "inventory", "log", "pickup", "search", "menu"]);
   expect(defaultActionLayout.desktopHotbar).toEqual(["character", "inventory"]);
-  expect(defaultActionLayout.menuActions).toEqual(["wait", "command:zap", "command:cast", "command:kick", "command:read", "command:quaff", "command:eat", "command:glance", "loot", "open", "command:wield", "command:wear", "command:puton", "command:takeoff", "extended"]);
+  expect(defaultActionLayout.menuActions).toEqual(["wait", "command:zap", "command:cast", "command:kick", "command:read", "command:quaff", "command:eat", "command:glance", "loot", "open", "command:wield", "command:wear", "command:puton", "command:takeoff", "overview", "journal", "extended"]);
 });
 it("keeps removals and unavailable commands while rejecting malformed or duplicate saved buttons", () => {
   const value = normalizeActionLayout({ mobileHotbar: [], desktopHotbar: ["command:future", "command:future", null, "bad", "menu"], menuActions: ["inventory", "command:cast", "wait"] });

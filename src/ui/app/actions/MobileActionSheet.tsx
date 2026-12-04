@@ -1,5 +1,6 @@
 import { useActionLayout } from "./action-layout";
 import { actionCatalog, formatActionLabel } from "./action-catalog";
+import { runClientAction } from "../../../plus/ui/client-actions";
 import { ActionLabel } from "./ActionLabel";
 import { useVrHotbarActive } from "../../../quest/webxr/use-vr-hotbar";
 import type * as React from "react";
@@ -103,7 +104,10 @@ export function MobileActionSheet({
                       setMobileActionSheetMode("extended");
                       return;
                     }
-                    if (action.kind === "quick") {
+                    // Polypiled: the client answers its own actions.
+                    if (action.kind === "quick" && runClientAction(action.value)) {
+                      // opened a client dialog
+                    } else if (action.kind === "quick") {
                       controller?.runQuickAction(action.value);
                     } else {
                       controller?.runExtendedCommand(action.value);

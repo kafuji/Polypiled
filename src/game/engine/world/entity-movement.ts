@@ -1,3 +1,5 @@
+// Polypiled: moves run on the hit-stop clock, so a held frame does not make them jump.
+import { gameNow } from "../../helpers/hit-stop-clock";
 import * as THREE from "three";
 import { TILE_SIZE } from "../../constants";
 
@@ -278,7 +280,7 @@ export class EntityMovement {
     transition: EntityMoveTransition,
     destinationKey: string,
     baseDurationMs: number,
-    now: number = performance.now(),
+    now: number = gameNow(),
   ): boolean {
     const destinationTile = this.dependencies.levelTerrainCache.parseTileKey(destinationKey);
     if (!destinationTile) {
@@ -305,7 +307,7 @@ export class EntityMovement {
 
   retuneEntityMoveTransitionForQueuedWaypoints(
     transition: EntityMoveTransition,
-    now: number = performance.now(),
+    now: number = gameNow(),
   ): void {
     const nextDurationMs = this.resolveEntityMoveTransitionSegmentDurationMs(
       transition.id,
@@ -614,7 +616,7 @@ export class EntityMovement {
     }
     const sanitizedDurationMs =
       this.sanitizeEntityMoveTransitionDurationMs(durationMs);
-    const now = performance.now();
+    const now = gameNow();
 
     let transition = this.activeEntityMoveTransitions.get(transitionId) ?? null;
     if (!transition) {
@@ -717,7 +719,7 @@ export class EntityMovement {
     if (this.activeEntityMoveTransitions.size <= 0) {
       return;
     }
-    const now = performance.now();
+    const now = gameNow();
     const transitions = Array.from(this.activeEntityMoveTransitions.values());
     const reciprocalSwapPartnerById =
       this.buildEntityMoveTransitionReciprocalSwapPartnerById(

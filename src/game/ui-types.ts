@@ -360,6 +360,7 @@ export type Nh3dClientOptions = {
   hudDeathRecap: boolean;
   hudFirstTimeHints: boolean;
   hudMonsterMoods: boolean;
+  hudPetHearts: boolean;
   hudConditionNotices: boolean;
   hudActionButtons: boolean;
   hudStopReason: boolean;
@@ -552,6 +553,7 @@ export const defaultNh3dClientOptions: Nh3dClientOptions = {
   hudDeathRecap: true,
   hudFirstTimeHints: true,
   hudMonsterMoods: true,
+  hudPetHearts: true,
   hudConditionNotices: true,
   hudActionButtons: true,
   hudStopReason: true,
@@ -1442,6 +1444,10 @@ export function normalizeNh3dClientOptions(
       typeof overrides?.hudMonsterMoods === "boolean"
         ? overrides.hudMonsterMoods
         : defaultNh3dClientOptions.hudMonsterMoods,
+    hudPetHearts:
+      typeof overrides?.hudPetHearts === "boolean"
+        ? overrides.hudPetHearts
+        : defaultNh3dClientOptions.hudPetHearts,
     hudConditionNotices:
       typeof overrides?.hudConditionNotices === "boolean"
         ? overrides.hudConditionNotices

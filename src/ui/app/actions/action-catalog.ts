@@ -2,6 +2,7 @@ import { mobileActions } from "../menus/mobile-actions";
 import { fallbackExtendedCommandNames } from "../menus/extended-commands";
 import { t } from "../shared/translations";
 import type { Nethack3DEngineController } from "../../../game/ui-types";
+import { runClientAction } from "../../../plus/ui/client-actions";
 
 export type CustomAction = { id: string; label: string; kind: "ui" | "quick" | "extended"; value: string };
 export function formatActionLabel(label: string): string {
@@ -25,6 +26,8 @@ export function actionCatalog(commands: readonly string[]): CustomAction[] {
 }
 export function runCustomCommand(controller: Nethack3DEngineController | null, action: CustomAction): void {
   controller?.dismissFpsCrosshairContextMenu();
+  // Polypiled: the client answers its own actions.
+  if (action.kind === "quick" && runClientAction(action.value)) return;
   if (action.kind === "quick") controller?.runQuickAction(action.value);
   else if (action.kind === "extended") controller?.runExtendedCommand(action.value);
 }

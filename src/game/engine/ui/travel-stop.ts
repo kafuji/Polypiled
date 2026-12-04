@@ -1,6 +1,6 @@
 import * as THREE from "three";
 import { TILE_SIZE } from "../../constants";
-import type { KnowledgeMonster } from "../../../runtime/knowledge";
+import { KnowledgeTerrain, isWallTerrain, type KnowledgeMonster } from "../../../runtime/knowledge";
 import { onHudMessage, useHudStore, type HudStopReason } from "../../../plus/hud/hud-bus";
 import { useGameStore } from "../../../state/gameStore";
 import type { PlayerKnowledge } from "../world/player-knowledge";
@@ -16,11 +16,16 @@ import type { DirectionPrompts } from "./direction-prompts";
  * The ring lies on the floor here; the "!" over it is drawn by the world
  * markers (world-markers.ts, from stopMarker()), above the head of whoever
  * stands there.
+ *
+ * Only a click on open ground the hero cannot reach in one step is watched:
+ * a click on a wall, unseen rock or a monster ends next to it on purpose.
+ * A key pressed on the way takes over, and the reason is the last message
+ * before the stop.
  */
 export interface TravelStopDependencies {
   readonly renderPipeline: Pick<RenderPipeline, "scene">;
   readonly playerMovement: Pick<PlayerMovement, "playerPos">;
-  readonly playerKnowledge: Pick<PlayerKnowledge, "monsters">;
+  readonly playerKnowledge: Pick<PlayerKnowledge, "monsters" | "terrain">;
   readonly questionMenus: Pick<QuestionMenus, "isInQuestion">;
   readonly directionPrompts: Pick<DirectionPrompts, "isInDirectionQuestion">;
   /** Draw order of marks on the floor: over shadows, under billboards (aim-highlights.ts). */
@@ -75,11 +80,11 @@ export class TravelStop {
   /** A map click was sent; it travels when the target is not next to the hero. */
   noteTravel(targetX: number, targetY: number): void {
     const { x, y } = this.dependencies.playerMovement.playerPos;
-    if (Math.max(Math.abs(targetX - x), Math.abs(targetY - y)) <= 1) {
-      this.cancel();
-      return;
-    }
     this.cancel();
+    if (Math.max(Math.abs(targetX - x), Math.abs(targetY - y)) <= 1) return;
+    const terrain = this.dependencies.playerKnowledge.terrain(targetX, targetY);
+    if (terrain === KnowledgeTerrain.stone || isWallTerrain(terrain)) return;
+    if (this.dependencies.playerKnowledge.monsters.some((monster) => !monster.hero && monster.x === targetX && monster.y === targetY)) return;
     const now = performance.now();
     this.travel = {
       targetX,
@@ -92,9 +97,19 @@ export class TravelStop {
       moved: false,
       message: null,
     };
-    this.unsubscribe = onHudMessage((text) => {
-      if (this.travel && !this.travel.message) this.travel.message = text;
+    // The last message before the stop is the one that stopped it.
+    const offMessage = onHudMessage((text) => {
+      if (this.travel) this.travel.message = text;
     });
+    // A key pressed on the way (to stop, or to walk on) takes over from the travel.
+    const onKey = (event: KeyboardEvent): void => {
+      if (!["Shift", "Control", "Alt", "Meta"].includes(event.key)) this.cancel();
+    };
+    window.addEventListener("keydown", onKey, true);
+    this.unsubscribe = () => {
+      offMessage();
+      window.removeEventListener("keydown", onKey, true);
+    };
     this.clearMarker();
   }
 
@@ -206,6 +221,13 @@ export class TravelStop {
     this.markerMaterial?.dispose();
     this.markerMaterial = null;
     this.marker = null;
+  }
+
+  /** A new level or game: nothing marked stays behind. */
+  clear(): void {
+    this.cancel();
+    this.clearMarker();
+    useHudStore.getState().setStopReason(null);
   }
 
   dispose(): void {

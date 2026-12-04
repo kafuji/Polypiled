@@ -171,6 +171,7 @@ export type ClientOptionToggleKey =
   | "hudDeathRecap"
   | "hudFirstTimeHints"
   | "hudMonsterMoods"
+  | "hudPetHearts"
   | "hudConditionNotices"
   | "hudActionButtons"
   | "hudStopReason"

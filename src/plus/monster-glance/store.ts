@@ -11,6 +11,8 @@ export interface MonsterGlanceLabel {
   readonly square: GlancedSquare | null;
   readonly clientX: number;
   readonly clientY: number;
+  /** Chosen with a menu or a cursor rather than pointed at: the label sits above the square. */
+  readonly selected?: boolean;
 }
 
 interface Pointer {
@@ -23,6 +25,8 @@ interface Pointer {
 let monsters: readonly GlancedMonster[] = [];
 let squares = new Map<number, GlancedSquare>();
 let pointer: Pointer | null = null;
+/** A square chosen without the mouse (a tile menu, a position cursor); wins over the pointer. */
+let selection: Pointer | null = null;
 let label: MonsterGlanceLabel | null = null;
 const listeners = new Set<() => void>();
 
@@ -30,16 +34,19 @@ const squareKey = (x: number, y: number): number => y * 256 + x;
 
 function update(): void {
   let next: MonsterGlanceLabel | null = null;
-  if (pointer) {
-    const { tileX, tileY } = pointer;
+  const source = selection ?? pointer;
+  if (source) {
+    const { tileX, tileY } = source;
     const monster = monsters.find((m) => m.x === tileX && m.y === tileY) ?? null;
     const square = squares.get(squareKey(tileX, tileY)) ?? null;
-    if (monster || square) next = { monster, square, clientX: pointer.clientX, clientY: pointer.clientY };
+    if (monster || square) {
+      next = { monster, square, clientX: source.clientX, clientY: source.clientY, ...(source === selection ? { selected: true } : {}) };
+    }
   }
   if (
     next === label ||
     (next && label && next.monster === label.monster && next.square === label.square &&
-      next.clientX === label.clientX && next.clientY === label.clientY)
+      next.clientX === label.clientX && next.clientY === label.clientY && next.selected === label.selected)
   ) {
     return;
   }
@@ -88,7 +95,21 @@ export function setGlancePointer(next: Pointer | null): void {
   update();
 }
 
+/** The square a tile menu or a position cursor is on, at its place on screen; null when none. */
+export function setGlanceSelection(next: Pointer | null): void {
+  if (
+    selection === next ||
+    (selection && next && selection.tileX === next.tileX && selection.tileY === next.tileY &&
+      selection.clientX === next.clientX && selection.clientY === next.clientY)
+  ) {
+    return;
+  }
+  selection = next;
+  update();
+}
+
 export function resetMonsterGlance(): void {
+  selection = null;
   monsters = [];
   squares = new Map();
   pointer = null;

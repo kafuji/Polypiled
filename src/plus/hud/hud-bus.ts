@@ -48,16 +48,8 @@ export function onHudDamage(listener: DamageListener): () => void {
   return () => damageListeners.delete(listener);
 }
 
-/** Polypiled: set while the frame loop should hold still (hit-stop); performance.now() ms. */
-let frameHoldUntilMs = 0;
-
-export function holdFrames(durationMs: number): void {
-  frameHoldUntilMs = Math.max(frameHoldUntilMs, performance.now() + durationMs);
-}
-
-export function isFrameHeld(nowMs: number = performance.now()): boolean {
-  return nowMs < frameHoldUntilMs;
-}
+/** Polypiled: the hit-stop lives with the engine's clock (hit-stop-clock.ts). */
+export { holdFrames } from "../../game/helpers/hit-stop-clock";
 
 export interface HudKnowledgeSummary {
   readonly turn: number;
@@ -97,7 +89,7 @@ export const useHudStore = create<HudStore>((set) => ({
   gameSerial: 0,
   heldSearch: null,
   setKnowledge: (knowledge) => set({ knowledge }),
-  bumpGameSerial: () => set((state) => ({ gameSerial: state.gameSerial + 1, knowledge: null, rankTitle: null })),
+  bumpGameSerial: () => set((state) => ({ gameSerial: state.gameSerial + 1, knowledge: null, rankTitle: null, stopReason: null })),
   setHeldSearch: (heldSearch) => set({ heldSearch }),
   stopReason: null,
   setStopReason: (stopReason) => set({ stopReason }),

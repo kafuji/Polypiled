@@ -23,6 +23,7 @@ import type * as React from "react";
 import type {
   MobileActionSheetMode
 } from "../menus/mobile-actions";
+import { runClientAction } from "../../../plus/ui/client-actions";
 import {
   commonExtendedCommandWhitelist,
   fallbackExtendedCommandNames,
@@ -273,7 +274,10 @@ export function useCommandActionsCommands(dependencies: UseCommandActionsCommand
         setControllerActionWheelMode("extended");
         return;
       }
-      if (action.kind === "quick") {
+      // Polypiled: the client answers its own actions.
+      if (action.kind === "quick" && runClientAction(action.value)) {
+        // opened a client dialog
+      } else if (action.kind === "quick") {
         controller?.runQuickAction(action.value);
       } else {
         controller?.runExtendedCommand(action.value);

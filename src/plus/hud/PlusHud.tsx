@@ -6,23 +6,28 @@ import { useI18n } from "../../i18n";
 import { presentGameMessage } from "../../i18n/message-presentation";
 import { translateStatusBadgeLabel } from "../../i18n/status-text";
 import { onHudDamage, onHudMessage, useHudStore } from "./hud-bus";
-import { isKillMessage, playImpact, resolveDamageImpact } from "./impact";
+import { isKillMessage, playImpact, resolveDamageImpact, resolveKillImpact } from "./impact";
 import { isConditionWorthANotice, resolveConditionHelp } from "./condition-help";
 import { levelKey, resolveLevelTitle } from "./level-titles";
 import { fixedProcedure } from "../../game/engine/ui/inventory-procedures";
 import { autopickupOperation, loadAutopickupRules } from "./autopickup-rules";
 import { DungeonOverview, DungeonOverviewButton, MapNoteRequestDialog } from "./DungeonOverview";
-import { featuresOf, setAtlasOwner, useAtlasStore } from "./level-atlas";
+import { gameOwnerKey } from "./game-owner";
+import { featuresOf, setAtlasOwner, setOverviewOpen, useAtlasStore } from "./level-atlas";
 import { AchievementNotices, JournalButton, JournalDialog } from "./Journal";
-import { recordJournalMessage, setJournalOwner } from "./journal-store";
+import { recordJournalMessage, setJournalOpen, setJournalOwner, useJournalStore } from "./journal-store";
 import { TERRAIN_HINTS, loadSeenHints, resolveMessageHint, saveSeenHints, type FirstHint } from "./first-hints";
 import { hudTimeout, setHudPauseReason } from "./hud-clock";
 import { clearNotifications, HudLaneView, notify } from "./notification-host";
 import { clearCenterFeed, noteConditionNotice } from "./center-feed";
 import { CenterFeed } from "./CenterFeed";
 import { usePlusModalOpen } from "../../state/plus-modals";
+import { CLIENT_ACTIONS, clientActionForKey, runClientAction } from "../ui/client-actions";
 import { portraitSnapshot, subscribePortrait } from "../portrait-dialog/store";
+import { plusStrings } from "../../ui/app/shared/translations";
 import "./hud.css";
+
+const hudText = plusStrings.hud;
 
 /**
  * Polypiled: the screen-space HUD layer. The centre feed (every message
@@ -70,6 +75,7 @@ function PlusHudLayer(props: PlusHudProps) {
       ) : null}
       <HeldSearchRing />
       <AutopickupRulesSync />
+      <ClientActionKeys paused={props.hidden} />
       <AtlasOwnerSync name={props.playerStats.name} />
       <DungeonOverview />
       <MapNoteRequestDialog />
@@ -85,7 +91,7 @@ function PlusHudLayer(props: PlusHudProps) {
           </div>
         ) : null}
         <EnhanceNotice shown={options.hudActionButtons} />
-        {options.hudActionButtons ? <AltarCheckButton /> : null}
+        {options.hudActionButtons ? <AltarCheckButton badges={props.playerStatusBadges} /> : null}
         <HudLaneView lane="right" />
       </div>
       <div className="nh3d-hud-bottom-lane">
@@ -256,7 +262,7 @@ function LevelUpBurst({ level }: { level: number }) {
     <div className="nh3d-hud-level-up" key={burst.id} role="status">
       <div className="nh3d-hud-level-up-ring" aria-hidden="true" />
       <div className="nh3d-hud-level-up-text">
-        {locale === "ja" ? `レベル ${burst.level}!` : `Level ${burst.level}!`}
+        {hudText.levelUp(burst.level)}
         {rank ? <div className="nh3d-hud-level-up-rank">{rank}</div> : null}
       </div>
     </div>
@@ -288,10 +294,10 @@ function EnhanceNotice({ shown }: { readonly shown: boolean }) {
         setReady(false);
         controller?.runExtendedCommand("enhance");
       }}
-      title={locale === "ja" ? "#enhance で技能を上げる" : "Advance skills with #enhance"}
+      title={hudText.enhance.title}
     >
       <span aria-hidden="true">⚔</span>
-      {locale === "ja" ? " 技能を上げられます" : " Skills can be advanced"}
+      {" "}{hudText.enhance.label}
     </button>
   );
 }
@@ -319,27 +325,46 @@ function HeldSearchRing() {
         />
       </svg>
       <div className="nh3d-hud-search-ring-count">{heldSearch.count}</div>
-      <div className="nh3d-hud-search-ring-label">{locale === "ja" ? "探索中" : "Searching"}</div>
+      <div className="nh3d-hud-search-ring-label">{hudText.searching}</div>
     </div>
   );
 }
 
 // ---------------------------------------------------------------------------
 
+/** How long a kill waits for the damage of its blow. */
+const KILL_WEIGH_MS = 80;
+
 function ImpactFeel({ maxHp }: { maxHp: number }) {
   const maxHpRef = useRef(maxHp);
   maxHpRef.current = maxHp;
   useEffect(() => {
+    // A kill is weighed by the blow that made it. The damage of a message
+    // arrives just after the message (engine-messages.ts), so the kill
+    // waits a moment for it, and that blow plays as part of the kill.
+    let killBlow: number | null = null;
+    let killTimer: number | null = null;
     const offDamage = onHudDamage((kind, amount) => {
+      if (kind === "dealt" && killBlow !== null) {
+        killBlow = Math.max(killBlow, amount);
+        return;
+      }
       const strength = resolveDamageImpact(kind, amount, maxHpRef.current);
       if (strength) playImpact(strength);
     });
     const offMessage = onHudMessage((text) => {
-      if (isKillMessage(text)) playImpact("kill");
+      if (!isKillMessage(text) || killBlow !== null) return;
+      killBlow = 0;
+      killTimer = window.setTimeout(() => {
+        playImpact(resolveKillImpact(killBlow ?? 0));
+        killBlow = null;
+        killTimer = null;
+      }, KILL_WEIGH_MS);
     });
     return () => {
       offDamage();
       offMessage();
+      if (killTimer !== null) window.clearTimeout(killTimer);
     };
   }, []);
   return null;
@@ -347,11 +372,65 @@ function ImpactFeel({ maxHp }: { maxHp: number }) {
 
 // ---------------------------------------------------------------------------
 
-/** Keeps the dungeon atlas under the hero's name (localStorage). */
-function AtlasOwnerSync({ name }: { readonly name: string }) {
+/**
+ * F4 opens the dungeon overview and F8 the adventure log (client-actions.ts);
+ * the same key closes it again. Not while the game asks something or a game
+ * window is open, nor while typing.
+ */
+function ClientActionKeys({ paused }: { readonly paused: boolean }) {
   useEffect(() => {
-    if (name) setAtlasOwner(name);
-  }, [name]);
+    if (paused) return;
+    const onKeyDown = (event: KeyboardEvent): void => {
+      const action = clientActionForKey(event);
+      if (!action) return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable)) return;
+      const overviewOpen = useAtlasStore.getState().overviewOpen;
+      const journalOpen = useJournalStore.getState().open;
+      const ownOpen = action === CLIENT_ACTIONS.overview ? overviewOpen : journalOpen;
+      if (!ownOpen) {
+        const store = useGameStore.getState();
+        const busy = store.inventory.visible
+          || !!store.question
+          || !!store.directionQuestion
+          || !!store.infoMenu
+          || !!store.textInput
+          || !!store.positionRequest
+          || store.positionInputActive
+          || store.gameOver.active
+          || store.newGamePrompt.visible
+          || store.inventoryScreenOpen;
+        if (busy) return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      if (ownOpen) {
+        if (action === CLIENT_ACTIONS.overview) setOverviewOpen(false);
+        else setJournalOpen(false);
+      } else {
+        runClientAction(action);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [paused]);
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+
+/** This game's key for what the atlas and the log keep (game-owner.ts), once known. */
+function useGameOwner(name: string): string | null {
+  const gameId = useGameStore((state) => state.inventoryState?.gameId ?? null);
+  return gameOwnerKey(name, gameId);
+}
+
+/** Keeps the dungeon atlas under this game (localStorage). */
+function AtlasOwnerSync({ name }: { readonly name: string }) {
+  const owner = useGameOwner(name);
+  useEffect(() => {
+    if (owner) setAtlasOwner(owner);
+  }, [owner]);
   return null;
 }
 
@@ -378,7 +457,13 @@ function AutopickupRulesSync() {
 /** Coins, the iron ball and its chain never need an altar check. */
 const ALTAR_SKIP_CLASSES = new Set([12, 15, 16]);
 
-function AltarCheckButton() {
+/**
+ * Conditions under which an altar check tells nothing: blind, nothing
+ * flashes; levitating, what is dropped cannot be picked up again.
+ */
+const ALTAR_USELESS_CONDITIONS = new Set(["cond:2", "cond:16384"]);
+
+function AltarCheckButton({ badges }: { readonly badges: readonly PlayerStatusBadge[] }) {
   const { locale } = useI18n();
   const floorHere = useGameStore((state) => state.floorHere);
   const inventory = useGameStore((state) => state.inventoryState);
@@ -386,6 +471,7 @@ function AltarCheckButton() {
   const procedure = useGameStore((state) => state.inventoryProcedure);
   if (!floorHere || floorHere.hidden || !/^altar/i.test(floorHere.feature.trim()) || !inventory) return null;
   if (procedure?.status === "running") return null;
+  if (badges.some((badge) => badge.key !== undefined && ALTAR_USELESS_CONDITIONS.has(badge.key))) return null;
   const unknown = inventory.objects.filter(
     (object) => object.buc === null && object.wornMask === 0 && !object.unpaid && !ALTAR_SKIP_CLASSES.has(object.objectClass),
   );
@@ -393,7 +479,7 @@ function AltarCheckButton() {
   const run = (): void => {
     const items = unknown.map((object) => ({ id: object.id }));
     controller?.runInventoryProcedure(
-      fixedProcedure(locale === "ja" ? "祭壇で BUC を確かめる" : "Check blessings at the altar", [
+      fixedProcedure(hudText.altar.procedure, [
         { op: "drop", items },
         { op: "pickup", items },
       ]),
@@ -402,9 +488,7 @@ function AltarCheckButton() {
   return (
     <button className="nh3d-hud-altar" type="button" onClick={run}>
       <span aria-hidden="true">✨</span>{" "}
-      {locale === "ja"
-        ? `未確認の ${unknown.length} 品を祭壇で調べる`
-        : `Drop ${unknown.length} unknown item${unknown.length === 1 ? "" : "s"} on the altar and pick them up`}
+      {hudText.altar.button(unknown.length)}
     </button>
   );
 }
@@ -425,16 +509,16 @@ function StopReasonNote() {
   let text: string;
   switch (reason.kind) {
     case "monster":
-      text = ja ? "敵が見えたので止まりました" : "Stopped: a monster came into view";
+      text = hudText.stopReason.monster;
       break;
     case "objects":
-      text = ja ? "物の上で止まりました" : "Stopped: something lies here";
+      text = hudText.stopReason.objects;
       break;
     case "message":
-      text = (ja ? "止まりました: " : "Stopped: ") + presentGameMessage(reason.message ?? "", locale).text;
+      text = hudText.stopReason.message(presentGameMessage(reason.message ?? "", locale).text);
       break;
     default:
-      text = ja ? "ここで止まりました" : "Stopped here";
+      text = hudText.stopReason.other;
       break;
   }
   return (
@@ -446,11 +530,12 @@ function StopReasonNote() {
 
 // ---------------------------------------------------------------------------
 
-/** Keeps the adventure log under the hero's name and feeds it messages. */
+/** Keeps the adventure log under this game and feeds it messages. */
 function JournalSync({ name }: { readonly name: string }) {
+  const owner = useGameOwner(name);
   useEffect(() => {
-    if (name) setJournalOwner(name);
-  }, [name]);
+    if (owner) setJournalOwner(owner);
+  }, [owner]);
   useEffect(() => onHudMessage((text) => recordJournalMessage(text)), []);
   return null;
 }
@@ -510,13 +595,13 @@ function FirstTimeHints() {
     <div className="nh3d-hud-hint" role="status" key={hint.id}>
       <span className="nh3d-hud-hint-icon" aria-hidden="true">{hint.icon}</span>
       <span className="nh3d-hud-hint-text">
-        <span className="nh3d-hud-hint-label">{ja ? "ヒント" : "Hint"}</span>
+        <span className="nh3d-hud-hint-label">{hudText.hint.label}</span>
         {ja ? hint.ja : hint.en}
       </span>
       <button
         type="button"
         className="nh3d-hud-hint-close"
-        title={ja ? "閉じる（設定の「はじめてのヒント」で止められます）" : "Close (turn hints off with \"First-time hints\" in Options)"}
+        title={hudText.hint.close}
         onClick={() => finish(hint)}
       >
         ✕

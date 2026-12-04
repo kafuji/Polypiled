@@ -47,6 +47,7 @@ import { PlaceAtmosphere } from "./effects/place-atmosphere";
 import { LineOfFire } from "./ui/line-of-fire";
 import { TravelStop } from "./ui/travel-stop";
 import { WorldMarkers } from "./rendering/world-markers";
+import { GlanceSelection } from "./ui/glance-selection";
 import { HolyLight } from "./effects/holy-light";
 import { PlaceAmbience } from "./audio/place-ambience";
 import { MapEffects } from "./effects/map-effects";
@@ -127,6 +128,7 @@ export interface EngineSystems {
   readonly lineOfFire: LineOfFire;
   readonly travelStop: TravelStop;
   readonly worldMarkers: WorldMarkers;
+  readonly glanceSelection: GlanceSelection;
   readonly holyLight: HolyLight;
   readonly placeAmbience: PlaceAmbience;
   readonly camera: Camera;
@@ -578,6 +580,15 @@ export function createEngineSystems(coordinator: EngineCoordinator): EngineSyste
     get travelStop() { return travelStop; },
     get movementInput() { return movementInput; },
     get playerMovement() { return playerMovement; },
+  });
+  const glanceSelection: GlanceSelection = new GlanceSelection({
+    get renderPipeline() { return renderPipeline; },
+    get camera() { return camera; },
+    get tileContextActions() { return tileContextActions; },
+    get positionSelection() { return positionSelection; },
+    get pointerTargeting() { return pointerTargeting; },
+    get movementInput() { return movementInput; },
+    get mouseInput() { return mouseInput; },
   });
   const lineOfFire: LineOfFire = new LineOfFire({
     get renderPipeline() { return renderPipeline; },
@@ -1083,6 +1094,7 @@ export function createEngineSystems(coordinator: EngineCoordinator): EngineSyste
     lineOfFire,
     travelStop,
     worldMarkers,
+    glanceSelection,
     holyLight,
     placeAmbience,
     camera,

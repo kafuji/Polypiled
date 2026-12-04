@@ -5,6 +5,7 @@ import type { SupportedLocale } from "../../i18n/core";
 import { presentGameMessage } from "../../i18n/message-presentation";
 import { configureCenterFeed, useCenterFeed, type CenterLine } from "./center-feed";
 import { resolveConditionHelp } from "./condition-help";
+import { plusStrings } from "../../ui/app/shared/translations";
 
 /**
  * Polypiled: the centre feed (center-feed.ts) on screen. Newest line at the
@@ -45,7 +46,7 @@ export function CenterFeed({ clientOptions }: { readonly clientOptions: Nh3dClie
         <CenterFeedLine key={line.id} line={line} locale={locale} />
       ))}
       {notShown > 0 ? (
-        <div className="nh3d-center-feed-overflow" title={locale === "ja" ? "残りはメッセージログに" : "The rest is in the message log"}>
+        <div className="nh3d-center-feed-overflow" title={plusStrings.hud.centerFeedRest}>
           +{notShown}
         </div>
       ) : null}
