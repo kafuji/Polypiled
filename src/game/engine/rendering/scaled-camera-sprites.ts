@@ -19,10 +19,11 @@ export class ScaledCameraSprites {
   setOrigin(origin: THREE.Vector3): void { this.origin.value.copy(origin); }
   /**
    * Polypiled: the world right and up the shader below draws a sprite at
-   * `position` along, while it turns sprites; false when it does not.
+   * `position` along, with the origin and mode last set. The caller knows
+   * whether sprites are being turned (WebXrPresentation.spriteAxesAt: while
+   * presenting, from the first frame, before prepare() runs).
    */
-  axesAt(position: THREE.Vector3, right: THREE.Vector3, up: THREE.Vector3): boolean {
-    if (!this.enabled.value) return false;
+  axesAt(position: THREE.Vector3, right: THREE.Vector3, up: THREE.Vector3): void {
     const delta = this.target.copy(this.origin.value).sub(position);
     const facing = this.facing;
     if (this.tabletop.value) {
@@ -36,7 +37,6 @@ export class ScaledCameraSprites {
     if (right.length() < 0.0001) right.set(1, 0, 0);
     right.normalize();
     up.crossVectors(facing, right).normalize();
-    return true;
   }
   setTabletop(value: boolean): void { this.tabletop.value = value; }
   setUpright(value: boolean): void { this.upright.value = value; }

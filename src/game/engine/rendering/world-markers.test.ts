@@ -26,7 +26,7 @@ describe("world markers", () => {
       pet: false, peaceful: false, steed: false, hero: false, ...fields,
     });
     expect(wearsPetHeart(known({ pet: true }))).toBe(true); // sensed, not seen
-    expect(wearsPetHeart(known({ hero: true, steed: true }))).toBe(true);
+    expect(wearsPetHeart(known({ hero: true, steed: true }))).toBe(false); // would sit over the rider
     expect(wearsPetHeart(known({ hero: true }))).toBe(false);
     expect(wearsPetHeart(known({ peaceful: true }))).toBe(false);
     expect(moodIconsOf(monster({ tame: true, peaceful: true, fast: true }))).toEqual([]);
@@ -147,6 +147,15 @@ describe("world markers in a scene", () => {
     markers.update(16);
     const after = markers.debugState().find((entry) => entry.key.endsWith("heart"))!.y;
     expect(after).toBeLessThan(before);
+    markers.dispose();
+  });
+
+  it("waits for the sprite instead of drawing icons ahead of it", () => {
+    setGlancedMonsters([monster({ x: 3, y: 4, flee: true })]);
+    const { pet, markers } = setUp(8);
+    pet.removeFromParent(); // the move animation has not picked it up yet
+    markers.update(0);
+    expect(markers.debugState()).toEqual([]);
     markers.dispose();
   });
 });

@@ -623,7 +623,9 @@ export class WebXrPresentation {
 
   /** Polypiled: how the XR sprite shader turns a sprite at `position` (ScaledCameraSprites.axesAt). */
   spriteAxesAt(position: THREE.Vector3, right: THREE.Vector3, up: THREE.Vector3): boolean {
-    return this.active && this.scaledSprites.axesAt(position, right, up);
+    if (!this.active) return false;
+    this.scaledSprites.axesAt(position, right, up);
+    return true;
   }
 
   prepareRender(): THREE.Camera | null {

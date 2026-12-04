@@ -57,15 +57,17 @@ const MAX_ICON_PX = 30;
 /** Space between the top of a head and the first row. */
 const HEAD_GAP_PX = 3;
 const ROW_SPACING = 1.08;
-/** Where the head is taken to be when no sprite can say (no billboard drawn). */
-const FALLBACK_HEAD_Z = TILE_SIZE * 0.9;
 const FLOOR_Z = 0.03;
 /** Closer to the eye than this (world units), a marker is not drawn. */
 const NEAREST_DEPTH = 0.05;
 
-/** Whether a monster on the map wears the pet's heart: drawn as a pet (seen or sensed), or the hero's steed. */
+/**
+ * Whether a monster on the map wears the pet's heart: drawn as a pet, seen
+ * or sensed. Not the steed being ridden: its square shows the hero on top,
+ * and a heart there would sit over the hero's head.
+ */
 export function wearsPetHeart(monster: KnowledgeMonster): boolean {
-  return monster.steed || (monster.pet && !monster.hero);
+  return monster.pet && !monster.hero;
 }
 
 /** What one can tell by looking at a monster the hero sees (a pet needs no peaceful or fast). */
@@ -185,7 +187,13 @@ export class WorldMarkers {
         // The way the sprites there face (in VR, towards the eye and upright).
         this.dependencies.entityGrounding.spriteAxes(this.anchor, this.right, this.up);
         const pins = square.notes.map((note) => this.pinMaterials.get(note.text)?.aspect ?? 0).filter((aspect) => aspect > 0);
-        const placed = layoutMarkerStack({ icons: square.icons, bang: square.bang !== null, pins }, iconPx, overHead, bangBobPx);
+        // Icons and the "!" belong over a head; on the floor only a note's pin is drawn.
+        const placed = layoutMarkerStack(
+          { icons: overHead ? square.icons : [], bang: overHead && square.bang !== null, pins },
+          iconPx,
+          overHead,
+          bangBobPx,
+        );
         const pinTexts = square.notes.filter((note) => (this.pinMaterials.get(note.text)?.aspect ?? 0) > 0).map((note) => note.text);
         for (const marker of placed) {
           const material = this.materialFor(marker.slot, square, pinTexts);
@@ -232,7 +240,10 @@ export class WorldMarkers {
         }
       }
       if (this.dependencies.engineState.clientOptions.hudMonsterMoods) {
+        const hero = this.dependencies.playerMovement;
         for (const monster of glancedMonsters()) {
+          // The steed being ridden: its square shows the hero on top.
+          if (hero.hasSeenPlayerPosition && monster.x === hero.playerPos.x && monster.y === hero.playerPos.y) continue;
           const moods = moodIconsOf(monster);
           if (moods.length === 0) continue;
           const entry = square(monster.x, monster.y);
@@ -253,9 +264,11 @@ export class WorldMarkers {
 
   /**
    * Sets this.anchor to where the square's markers hang from: the top of
-   * the head of whoever stands there, else (for icons and the "!") about
-   * where a head would be, else (pins alone) the floor. Returns whether it
-   * is over a head, or null when it is not to be drawn.
+   * the head of whoever stands there, else (a note) the floor. Returns
+   * whether it is over a head, or null when it is not to be drawn: icons
+   * and the "!" with nobody drawn there yet (the core's word that a monster
+   * moved comes a frame or so before its move animation starts) wait for
+   * the sprite rather than jump ahead of it.
    */
   private findAnchor(square: Square): boolean | null {
     const grounding = this.dependencies.entityGrounding;
@@ -263,10 +276,8 @@ export class WorldMarkers {
     let overHead = false;
     if (sprite && sprite.userData.entityType !== "loot" && grounding.spriteTop(sprite, this.anchor)) {
       overHead = true;
-    } else if (square.icons.length > 0 || square.bang) {
-      this.anchor.set(square.x * TILE_SIZE, -square.y * TILE_SIZE, FALLBACK_HEAD_Z);
-      this.group?.parent?.localToWorld(this.anchor);
-      overHead = true;
+    } else if (square.notes.length === 0) {
+      return null;
     } else {
       this.anchor.set(square.x * TILE_SIZE, -square.y * TILE_SIZE, FLOOR_Z);
       this.group?.parent?.localToWorld(this.anchor);
