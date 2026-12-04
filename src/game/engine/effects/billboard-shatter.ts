@@ -953,7 +953,6 @@ export class BillboardShatter {
       appearance.isWall,
       appearance.sourceGlyph,
       appearance.materialKind,
-      appearance.showPetHeart,
     );
     return this.dependencies.entityBillboards.detachMonsterBillboard(tempKey);
   }

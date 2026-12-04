@@ -15,7 +15,29 @@ export class ScaledCameraSprites {
   private readonly raycasts = new WeakSet<THREE.Sprite>();
   private readonly pickCamera = new THREE.PerspectiveCamera();
   private readonly target = new THREE.Vector3();
+  private readonly facing = new THREE.Vector3();
   setOrigin(origin: THREE.Vector3): void { this.origin.value.copy(origin); }
+  /**
+   * Polypiled: the world right and up the shader below draws a sprite at
+   * `position` along, while it turns sprites; false when it does not.
+   */
+  axesAt(position: THREE.Vector3, right: THREE.Vector3, up: THREE.Vector3): boolean {
+    if (!this.enabled.value) return false;
+    const delta = this.target.copy(this.origin.value).sub(position);
+    const facing = this.facing;
+    if (this.tabletop.value) {
+      facing.set(0, -Math.max(Math.hypot(delta.x, delta.y), 0.00001), delta.z).normalize();
+    } else if (this.upright.value) {
+      if (Math.hypot(delta.x, delta.y) > 0.00001) facing.set(delta.x, delta.y, 0).normalize();
+      else facing.set(0, -1, 0);
+    } else if (delta.length() > 0.00001) facing.copy(delta).normalize();
+    else facing.set(0, -1, 0);
+    right.crossVectors(this.up.value, facing);
+    if (right.length() < 0.0001) right.set(1, 0, 0);
+    right.normalize();
+    up.crossVectors(facing, right).normalize();
+    return true;
+  }
   setTabletop(value: boolean): void { this.tabletop.value = value; }
   setUpright(value: boolean): void { this.upright.value = value; }
   disable(scene?: THREE.Scene): void {

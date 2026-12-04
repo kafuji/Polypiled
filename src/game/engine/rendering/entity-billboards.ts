@@ -1,12 +1,6 @@
 import * as THREE from "three";
 import { TILE_SIZE, WALL_HEIGHT } from "../../constants";
-import { TERMINAL_MG_FLAGS } from "../../terminal/terminal-display";
-import { classifyTileBehavior, type TileBehaviorResult, type TileMaterialKind } from "../../glyphs";
-import {
-  NH3D_LUCIDE_HEART_PATH,
-  NH3D_PET_HEART_COLOR,
-  NH3D_PET_HEART_MIN_TILE_RESOLUTION
-} from "../shared/constants";
+import { classifyTileBehavior, type TileMaterialKind } from "../../glyphs";
 import type { BillboardShatter } from "../effects/billboard-shatter";
 import type { Camera } from "../camera/camera";
 import type { DamageFlashes } from "../effects/damage-flashes";
@@ -199,25 +193,6 @@ export class EntityBillboards {
     );
   }
 
-  shouldShowPetHighlightHeart(
-    behavior: TileBehaviorResult,
-    runtimeGlyphFlags: unknown,
-  ): boolean {
-    if (!this.dependencies.terminalRendering.terminalRenderOptionStates.hilitePet) {
-      return false;
-    }
-    if (
-      behavior.effective.kind === "pet" ||
-      behavior.effective.kind === "ridden"
-    ) {
-      return true;
-    }
-    return (
-      typeof runtimeGlyphFlags === "number" &&
-      (Math.trunc(runtimeGlyphFlags) & TERMINAL_MG_FLAGS.pet) !== 0
-    );
-  }
-
   getMonsterBillboardQualityKey(): string {
     return "1024-v1";
   }
@@ -254,69 +229,6 @@ export class EntityBillboards {
     texture.magFilter = THREE.LinearFilter;
     texture.minFilter = THREE.LinearFilter;
     texture.generateMipmaps = false;
-    return texture;
-  }
-
-  createPetHighlightedBillboardTexture(
-    baseTexture: THREE.CanvasTexture,
-  ): THREE.CanvasTexture {
-    const sourceInfo = this.dependencies.billboardShatter.resolveMonsterBillboardTextureSource(baseTexture);
-    if (!sourceInfo || typeof Path2D === "undefined") {
-      return baseTexture;
-    }
-
-    const sourceMinAxis = Math.max(
-      1,
-      Math.min(sourceInfo.width, sourceInfo.height),
-    );
-    const outputScale = Math.max(
-      1,
-      Math.ceil(NH3D_PET_HEART_MIN_TILE_RESOLUTION / sourceMinAxis),
-    );
-    const canvas = document.createElement("canvas");
-    canvas.width = sourceInfo.width * outputScale;
-    canvas.height = sourceInfo.height * outputScale;
-    const context = canvas.getContext("2d");
-    if (!context) {
-      return baseTexture;
-    }
-
-    // Preserve the tileset's original pixel boundaries when a sub-32px tile
-    // needs a larger decoration surface. The heart itself is then rasterized
-    // at no less than the resolution of a 32px tileset.
-    context.imageSmoothingEnabled = outputScale === 1;
-    context.drawImage(sourceInfo.source, 0, 0, canvas.width, canvas.height);
-    const iconSize = Math.max(
-      8,
-      Math.min(canvas.width, canvas.height) * 0.34,
-    );
-    const inset = Math.max(1, Math.min(canvas.width, canvas.height) * 0.035);
-    const iconScale = iconSize / 24;
-    const heartPath = new Path2D(NH3D_LUCIDE_HEART_PATH);
-    context.save();
-    context.translate(canvas.width - inset - iconSize, inset);
-    context.scale(iconScale, iconScale);
-    context.lineJoin = "round";
-    context.lineCap = "round";
-    context.shadowColor = "rgba(0, 0, 0, 0.95)";
-    context.shadowBlur = 1.8;
-    context.shadowOffsetX = 0.8;
-    context.shadowOffsetY = 1.1;
-    context.fillStyle = NH3D_PET_HEART_COLOR;
-    context.strokeStyle = "rgba(0, 0, 0, 0.94)";
-    context.lineWidth = 2.6;
-    context.stroke(heartPath);
-    context.fill(heartPath);
-    context.restore();
-
-    const texture = new THREE.CanvasTexture(canvas);
-    texture.needsUpdate = true;
-    texture.anisotropy = this.dependencies.tilesetAssets.resolveTextureAnisotropyLevel();
-    texture.magFilter = baseTexture.magFilter;
-    texture.minFilter = baseTexture.minFilter;
-    texture.generateMipmaps = false;
-    texture.colorSpace = baseTexture.colorSpace;
-    baseTexture.dispose();
     return texture;
   }
 
@@ -1038,7 +950,6 @@ export class EntityBillboards {
     tileIndex: number,
     sourceGlyph: number | null,
     materialKind: TileMaterialKind | null,
-    showPetHeart: boolean,
   ): { key: string; useTiles: boolean; factory: () => THREE.CanvasTexture } {
     const canUseTranslatedTileWithoutAtlas =
       this.dependencies.tilesetAssets.shouldUseVultureTiles() && sourceGlyph !== null;
@@ -1054,22 +965,19 @@ export class EntityBillboards {
     const sourceGlyphKey =
       sourceGlyph === null ? "none" : String(sourceGlyph);
     const materialKindKey = materialKind ?? "none";
-    const petHeartKey = showPetHeart ? "pet-heart" : "plain";
     const textureKey = useTiles
       ? `tile-billboard:${tileIndex}|sg:${sourceGlyphKey}|mk:${materialKindKey}|bg:${backgroundRemovalTextureKey}`
       : `${this.getMonsterBillboardQualityKey()}|${glyphChar}|${textColor}`;
-    const decoratedTextureKey = `${textureKey}|${petHeartKey}`;
-    const factory = () => {
-      const baseTexture = useTiles
+    // Polypiled: a pet's heart is a world marker now (world-markers.ts), not
+    // drawn into the picture.
+    const decoratedTextureKey = `${textureKey}|plain`;
+    const factory = () =>
+      useTiles
         ? this.dependencies.glyphTextures.createTileTexture(tileIndex, 1, true, {
             sourceGlyph,
             materialKind,
           }) // Billboards use transparency.
         : this.createMonsterBillboardTexture(glyphChar, textColor);
-      return showPetHeart
-        ? this.createPetHighlightedBillboardTexture(baseTexture)
-        : baseTexture;
-    };
     return { key: decoratedTextureKey, useTiles, factory };
   }
 
@@ -1090,7 +998,6 @@ export class EntityBillboards {
       typeof effectiveTile === "number" && Number.isFinite(effectiveTile) ? Math.trunc(effectiveTile) : -1,
       behavior.effective.glyph,
       behavior.materialKind,
-      false,
     );
     return { key, texture: this.acquireMonsterBillboardTexture(key, factory) };
   }
@@ -1106,7 +1013,6 @@ export class EntityBillboards {
     isWall: boolean = false,
     sourceGlyph: number | null = null,
     materialKind: TileMaterialKind | null = null,
-    showPetHeart: boolean = false,
   ): void {
     const normalizedSourceGlyph =
       typeof sourceGlyph === "number" && Number.isFinite(sourceGlyph)
@@ -1136,7 +1042,6 @@ export class EntityBillboards {
       tileIndex,
       normalizedSourceGlyph,
       normalizedMaterialKind,
-      showPetHeart,
     );
 
     const spriteKey = key;

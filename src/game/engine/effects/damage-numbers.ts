@@ -6,6 +6,7 @@ import type { BloodParticles } from "./blood-particles";
 import type { Camera } from "../camera/camera";
 import type { CombatAttribution } from "../world/combat-attribution";
 import type { DamageFlashes } from "./damage-flashes";
+import type { EntityGrounding } from "../rendering/entity-grounding";
 import type { MovementInput } from "../input/movement-input";
 import type { PlayerMovement } from "../world/player-movement";
 import type { RenderPipeline } from "../rendering/render-pipeline";
@@ -61,6 +62,8 @@ export interface DamageNumbersDependencies {
     TilesetAssets,
     "resolveTextureAnisotropyLevel"
   >;
+  /** Polypiled: where the head of whoever stands on a square is, for numbers to start there. */
+  readonly entityGrounding?: Pick<EntityGrounding, "spriteAt" | "spriteTop">;
 }
 
 /** Player damage/heal number sprites, DOM overlays and projected motion */
@@ -232,6 +235,20 @@ export class DamageNumbers {
     this.spawnBouncingNumberParticle(tileX, tileY, label, colors, atPlayer);
   }
 
+  /** Moves `position` (scene space) to the top of the sprite on (x, y), if one is drawn. */
+  private placeAtHead(position: THREE.Vector3, tileX: number, tileY: number): void {
+    const grounding = this.dependencies.entityGrounding;
+    const sprite = grounding?.spriteAt(tileX, tileY);
+    if (!grounding || !sprite || sprite.userData.entityType === "loot") return;
+    const head = this.headScratch;
+    if (!grounding.spriteTop(sprite, head)) return;
+    const scene = this.dependencies.renderPipeline.scene;
+    scene.updateWorldMatrix(false, false);
+    position.copy(scene.worldToLocal(head));
+  }
+
+  private readonly headScratch = new THREE.Vector3();
+
   private spawnBouncingNumberParticle(
     tileX: number,
     tileY: number,
@@ -272,6 +289,8 @@ export class DamageNumbers {
       -tileY * TILE_SIZE,
       this.dependencies.bloodParticles.damageParticleFloorZ + fpsBaseHeightOffset,
     );
+    // Polypiled: out of the head of whoever was hit, not their middle.
+    if (!fpsMode) this.placeAtHead(sprite.position, tileX, tileY);
     if (atPlayer) {
       this.applyFpsForwardOffsetToPlayerNumberPosition(
         sprite.position,

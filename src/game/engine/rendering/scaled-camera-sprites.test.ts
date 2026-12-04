@@ -108,3 +108,30 @@ describe("scaled XR camera rendering", () => {
     patcher.disable(scene); expect(sprite.material.side).toBe(THREE.FrontSide);
   });
 });
+
+describe("XR sprite axes", () => {
+  const scene = new THREE.Scene();
+  const right = new THREE.Vector3();
+  const up = new THREE.Vector3();
+
+  it("says nothing while sprites face the camera as usual", () => {
+    expect(new ScaledCameraSprites().axesAt(new THREE.Vector3(), right, up)).toBe(false);
+  });
+
+  it("stands sprites upright in first person, facing the eye", () => {
+    const sprites = new ScaledCameraSprites();
+    sprites.prepare(scene, new THREE.Vector3(0, -2, 1.5), false, true);
+    expect(sprites.axesAt(new THREE.Vector3(0, 0, 0.3), right, up)).toBe(true);
+    expect(up.toArray().map((value) => Math.round(value * 1000) / 1000)).toEqual([0, 0, 1]);
+    expect(right.x).toBeCloseTo(1);
+  });
+
+  it("leans sprites back towards the eye on the tabletop", () => {
+    const sprites = new ScaledCameraSprites();
+    sprites.prepare(scene, new THREE.Vector3(0, -2, 2), true, false);
+    sprites.axesAt(new THREE.Vector3(0, 0, 0), right, up);
+    expect(up.z).toBeGreaterThan(0);
+    expect(up.y).toBeGreaterThan(0); // tilted away from the viewer
+    expect(right.x).toBeCloseTo(1);
+  });
+});

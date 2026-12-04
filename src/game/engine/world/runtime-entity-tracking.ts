@@ -16,7 +16,6 @@ export interface RuntimeEntityTrackingDependencies {
     EntityBillboards,
     "shouldAnimateGlyphMoveTransitions"
     | "shouldAnimatePlayerBillboardsInFps"
-    | "shouldShowPetHighlightHeart"
   >;
   readonly entityMovement: Pick<
     EntityMovement,
@@ -188,10 +187,6 @@ export class RuntimeEntityTracking {
           : null,
       materialKind: behavior.materialKind,
       isWall: behavior.isWall,
-      showPetHeart: this.dependencies.entityBillboards.shouldShowPetHighlightHeart(
-        behavior,
-        tile?.glyphFlags,
-      ),
     };
   }
 

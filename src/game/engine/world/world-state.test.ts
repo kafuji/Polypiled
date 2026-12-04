@@ -157,7 +157,7 @@ describe("level terrain restoration", () => {
 function createEntityFixture() {
   const world = createWorldFixture();
   const dependencies: RuntimeEntityTrackingDependencies = {
-    entityBillboards: { shouldAnimateGlyphMoveTransitions: () => true, shouldAnimatePlayerBillboardsInFps: () => false, shouldShowPetHighlightHeart: () => false },
+    entityBillboards: { shouldAnimateGlyphMoveTransitions: () => true, shouldAnimatePlayerBillboardsInFps: () => false },
     entityMovement: { finishEntityMoveTransition: vi.fn(), restoreTileVisualFromRememberedTerrain: vi.fn(), startRuntimeMonsterMoveTransition: vi.fn() },
     levelTerrainCache: world.levelTerrainCache,
     minimap: { minimapTrackedPlayerTileKey: null, queueRuntimeTrackedPlayerMinimapTile: vi.fn(), restoreMinimapTileFromRememberedTerrain: vi.fn() },
