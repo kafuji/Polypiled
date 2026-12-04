@@ -61,6 +61,15 @@ export function saveAutopickupRules(rules: AutopickupRules): void {
   }
 }
 
+/** Forgets the saved rules: the game's own autopickup options apply again from the next game. */
+export function clearAutopickupRules(): void {
+  try {
+    window.localStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // Storage blocked: nothing was kept anyway.
+  }
+}
+
 export function normalizeAutopickupRules(value: unknown): AutopickupRules | null {
   if (!value || typeof value !== "object") return null;
   const data = value as Record<string, unknown>;

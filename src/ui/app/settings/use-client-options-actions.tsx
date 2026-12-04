@@ -21,6 +21,10 @@ import {
   setCurrentLocale
 } from "../../../i18n/core";
 import type * as React from "react";
+// Polypiled: the autopickup rules follow the options' confirm, close and reset.
+import { commitAutopickupDraft, discardAutopickupDraft, resetAutopickupRules } from "../../../plus/hud/autopickup-draft";
+import { autopickupApplier } from "../../../plus/hud/AutopickupRulesSettings";
+import { useHudStore } from "../../../plus/hud/hud-bus";
 import type {
   ClientOptionColor,
   ClientOptionSelect,
@@ -154,6 +158,7 @@ export function useClientOptionsActions(dependencies: UseClientOptionsActionsDep
     setIsControllerRemapVisible(false);
     setControllerRemapListening(null);
     setClientOptionsDraft({ ...clientOptions });
+    discardAutopickupDraft();
   };
 
   const confirmClientOptionsDialog = async (): Promise<void> => {
@@ -174,6 +179,7 @@ export function useClientOptionsActions(dependencies: UseClientOptionsActionsDep
     setIsControllerRemapVisible(false);
     setControllerRemapListening(null);
     controller?.setClientOptions(next);
+    commitAutopickupDraft(autopickupApplier(controller, useHudStore.getState().knowledge !== null), true);
     await persistLocaleSelectionAndReloadIfNeeded(next);
   };
 
@@ -195,6 +201,7 @@ export function useClientOptionsActions(dependencies: UseClientOptionsActionsDep
 
   const confirmResetClientOptionsToDefaults = async (): Promise<void> => {
     const next = normalizeNh3dClientOptions(defaultNh3dClientOptions);
+    resetAutopickupRules();
     setClientOptions(next);
     setClientOptionsDraft(next);
     setIsDarkWallTilePickerVisible(false);

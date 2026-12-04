@@ -10,6 +10,9 @@ import { presentGameMessage } from "../../i18n/message-presentation";
 import { translateChronicleEvent } from "../../i18n/report-text";
 import { translateInventoryItem } from "../../i18n/inventory-text";
 import { translatePlayerRank } from "../../i18n/player-title";
+import { plusStrings } from "../../ui/app/shared/translations";
+
+const j = plusStrings.hud.journal;
 import {
   INTRINSIC_LABELS,
   LL_MAJOR_FLAGS,
@@ -142,7 +145,7 @@ export function JournalButton() {
     <button
       className="nh3d-hud-journal-button"
       type="button"
-      title={locale === "ja" ? "冒険記録" : "Adventure log"}
+      title={`${j.title} (F8)`}
       onClick={() => setJournalOpen(true)}
     >
       📜
@@ -165,10 +168,10 @@ export function JournalDialog() {
 
   if (!open) return null;
   return (
-    <PlusModal id="journal" label={ja ? "冒険記録" : "Adventure log"} onClose={() => setJournalOpen(false)}>
+    <PlusModal id="journal" label={j.title} onClose={() => setJournalOpen(false)}>
       <div className="nh3d-overview nh3d-journal">
         <div className="nh3d-overview-header">
-          <span>📜 {ja ? "冒険記録" : "Adventure log"}</span>
+          <span>📜 {j.title}</span>
           <button type="button" className="nh3d-overview-close" onClick={() => setJournalOpen(false)}>
             ✕
           </button>
@@ -206,16 +209,16 @@ function ChronicleTab({ locale }: { locale: SupportedLocale }) {
   const ja = locale === "ja";
   const events = useJournalStore((state) => state.core?.events ?? null);
   const [majorOnly, setMajorOnly] = useState(false);
-  if (events === null) return <Empty text={ja ? "この版のゲーム本体は年代記を送ってきません。" : "This game core does not send its chronicle."} />;
+  if (events === null) return <Empty text={j.noChronicle} />;
   const shown = majorOnly ? events.filter((event) => (event.flags & LL_MAJOR_FLAGS) !== 0) : events;
   return (
     <>
       <label className="nh3d-journal-filter">
         <input type="checkbox" checked={majorOnly} onChange={(event) => setMajorOnly(event.target.checked)} />{" "}
-        {ja ? "主な出来事だけ" : "Major events only"}
+        {j.majorOnly}
       </label>
       {shown.length === 0 ? (
-        <Empty text={ja ? "まだ記録はありません。" : "Nothing recorded yet."} />
+        <Empty text={j.nothingYet} />
       ) : (
         <ol className="nh3d-journal-timeline">
           {[...shown].reverse().map((event, index) => {
@@ -223,7 +226,7 @@ function ChronicleTab({ locale }: { locale: SupportedLocale }) {
             const text = ja ? translateChronicleEvent(event.text, locale) ?? event.text : event.text;
             return (
               <li key={`${event.turn}-${index}`} className={major ? "is-major" : undefined}>
-                <span className="nh3d-journal-turn">{ja ? `${event.turn}ターン` : `T${event.turn}`}</span>
+                <span className="nh3d-journal-turn">{j.turn(event.turn)}</span>
                 <span>{text}</span>
               </li>
             );
@@ -237,7 +240,7 @@ function ChronicleTab({ locale }: { locale: SupportedLocale }) {
 function AchievementsTab({ locale }: { locale: SupportedLocale }) {
   const ja = locale === "ja";
   const core = useJournalStore((state) => state.core);
-  if (!core) return <Empty text={ja ? "この版のゲーム本体は実績を送ってきません。" : "This game core does not send achievements."} />;
+  if (!core) return <Empty text={j.noAchievements} />;
   const achievements = core.achievements
     .map((achievement) => achievementText(achievement, locale))
     .filter((entry): entry is { icon: string; text: string } => entry !== null);
@@ -245,9 +248,9 @@ function AchievementsTab({ locale }: { locale: SupportedLocale }) {
   return (
     <div className="nh3d-journal-columns">
       <section>
-        <h3>{ja ? "実績" : "Achievements"}</h3>
+        <h3>{j.achievements}</h3>
         {achievements.length === 0 ? (
-          <Empty text={ja ? "まだありません。" : "None yet."} />
+          <Empty text={j.noneYet} />
         ) : (
           <ul className="nh3d-journal-list">
             {achievements.map((entry, index) => (
@@ -264,7 +267,7 @@ function AchievementsTab({ locale }: { locale: SupportedLocale }) {
         </div>
       </section>
       <section>
-        <h3>{ja ? "守っているコンダクト" : "Conducts"}</h3>
+        <h3>{j.conducts}</h3>
         <ul className="nh3d-journal-list">
           {CONDUCTS.map((entry) => {
             const count = conduct[entry.key];
@@ -275,14 +278,14 @@ function AchievementsTab({ locale }: { locale: SupportedLocale }) {
                 {!kept ? (
                   <span className="nh3d-journal-detail">
                     {" "}
-                    — {ja ? `${entry.brokenJa}（${count}回）` : `${entry.brokenEn} (${count}×)`}
+                    — {j.broken(ja ? entry.brokenJa : entry.brokenEn, count)}
                   </span>
                 ) : null}
               </li>
             );
           })}
-          {conduct.blind ? <li className="is-kept">✔ {ja ? "盲目で生まれた" : "Blind from birth"}</li> : null}
-          {conduct.nudist ? <li className="is-kept">✔ {ja ? "裸で生まれた" : "Nudist"}</li> : null}
+          {conduct.blind ? <li className="is-kept">✔ {j.blindFromBirth}</li> : null}
+          {conduct.nudist ? <li className="is-kept">✔ {j.nudist}</li> : null}
         </ul>
       </section>
     </div>
@@ -307,7 +310,7 @@ function IntrinsicsTab({ locale }: { locale: SupportedLocale }) {
   return (
     <div className="nh3d-journal-columns">
       <section>
-        <h3>{ja ? "身についていそうな能力" : "Likely intrinsics"}</h3>
+        <h3>{j.likelyIntrinsics}</h3>
         <ul className="nh3d-journal-list">
           {summary.map((entry) => {
             const label = INTRINSIC_LABELS[entry.key];
@@ -316,8 +319,8 @@ function IntrinsicsTab({ locale }: { locale: SupportedLocale }) {
                 <span className="nh3d-journal-icon" aria-hidden="true">{label.icon}</span> {ja ? label.ja : label.en}
                 <span className="nh3d-journal-detail">
                   {" "}
-                  — {entry.likely ? (ja ? "おそらくあり" : "likely") : ja ? "失った可能性" : "possibly lost"}
-                  {ja ? `（${entry.turn}ターン）` : ` (T${entry.turn})`}
+                  — {entry.likely ? (j.likely) : j.possiblyLost}
+                  {j.sinceTurn(entry.turn)}
                 </span>
               </li>
             );
@@ -330,11 +333,11 @@ function IntrinsicsTab({ locale }: { locale: SupportedLocale }) {
         </div>
       </section>
       <section>
-        <h3>{ja ? "手がかりになったメッセージ" : "Messages"}</h3>
+        <h3>{j.messages}</h3>
         <ol className="nh3d-journal-timeline">
           {[...clues].reverse().map((clue, index) => (
             <li key={index}>
-              <span className="nh3d-journal-turn">{ja ? `${clue.turn}ターン` : `T${clue.turn}`}</span>
+              <span className="nh3d-journal-turn">{j.turn(clue.turn)}</span>
               <span>{presentGameMessage(clue.message, locale).text}</span>
             </li>
           ))}
@@ -372,9 +375,9 @@ function PricesTab({ locale }: { locale: SupportedLocale }) {
       <table className="nh3d-journal-table">
         <thead>
           <tr>
-            <th>{ja ? "見た目" : "Appearance"}</th>
-            <th>{ja ? "値段（1個）" : "Price (each)"}</th>
-            <th>{ja ? "候補" : "Could be"}</th>
+            <th>{j.appearance}</th>
+            <th>{j.priceEach}</th>
+            <th>{j.couldBe}</th>
             <th />
           </tr>
         </thead>
@@ -391,11 +394,11 @@ function PricesTab({ locale }: { locale: SupportedLocale }) {
                   ? ja
                     ? "（当てはまるものなし）"
                     : "(nothing fits)"
-                  : note.candidates.map((name) => translateInventoryItem(typeName(note.objectClass, name), locale)).join(ja ? "、" : ", ")}
-                {note.candidates.length === 1 ? <strong>{ja ? " ← 確定" : " ← certain"}</strong> : null}
+                  : note.candidates.map((name) => translateInventoryItem(typeName(note.objectClass, name), locale)).join(j.listSeparator)}
+                {note.candidates.length === 1 ? <strong>{j.certain}</strong> : null}
               </td>
               <td>
-                <button type="button" className="nh3d-overview-close" title={ja ? "消す" : "Remove"} onClick={() => removePriceNote(note.key)}>
+                <button type="button" className="nh3d-overview-close" title={j.removeNote} onClick={() => removePriceNote(note.key)}>
                   ✕
                 </button>
               </td>
@@ -460,7 +463,7 @@ export function AchievementNotices({ shown }: { readonly shown: boolean }) {
           <>
             <span className="nh3d-hud-achievement-icon" aria-hidden="true">🏆</span>
             <span>
-              <span className="nh3d-hud-achievement-label">{locale === "ja" ? "実績" : "Achievement"}</span>
+              <span className="nh3d-hud-achievement-label">{j.achievement}</span>
               <span>
                 {entry.icon} {entry.text}
               </span>
@@ -483,7 +486,7 @@ export function IntrinsicCluesPanel({ onOpenJournal }: { readonly onOpenJournal?
   if (summary.length === 0) return null;
   return (
     <section className="nh3d-character-panel">
-      <div className="nh3d-character-panel-title">{ja ? "能力の手がかり（推定）" : "Intrinsic clues (likely)"}</div>
+      <div className="nh3d-character-panel-title">{j.cluesPanel}</div>
       <div className="nh3d-character-line-stack">
         {summary.map((entry) => {
           const label = INTRINSIC_LABELS[entry.key];
@@ -498,7 +501,7 @@ export function IntrinsicCluesPanel({ onOpenJournal }: { readonly onOpenJournal?
             onOpenJournal?.();
             setJournalOpen(true, "intrinsics");
           }}>
-          📜 {ja ? "冒険記録で詳しく見る" : "Details in the adventure log"}
+          📜 {j.cluesDetails}
         </button>
       </div>
     </section>

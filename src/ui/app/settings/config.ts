@@ -428,6 +428,11 @@ export const clientOptionsConfig: ClientOption[] = [
     type: "boolean",
   },
   {
+    key: "hudPetHearts",
+    ...plusStrings.clientOptions.hudPetHearts,
+    type: "boolean",
+  },
+  {
     key: "hudConditionNotices",
     ...plusStrings.clientOptions.hudConditionNotices,
     type: "boolean",

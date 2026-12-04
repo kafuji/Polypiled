@@ -3,6 +3,9 @@ import { PlusModal } from "../ui/PlusModal";
 import { useI18n } from "../../i18n";
 import { KnowledgeTerrain, isWallTerrain } from "../../runtime/knowledge";
 import { resolveLevelTitle } from "./level-titles";
+import { plusStrings } from "../../ui/app/shared/translations";
+
+const o = plusStrings.hud.overview;
 import {
   ATLAS_COLUMNS,
   ATLAS_FEATURES,
@@ -99,7 +102,7 @@ export function DungeonOverviewButton() {
     <button
       className="nh3d-hud-overview-button"
       type="button"
-      title={locale === "ja" ? "ダンジョン全体マップ" : "Dungeon overview"}
+      title={`${o.title} (F4)`}
       onClick={() => setOverviewOpen(true)}
     >
       🗺
@@ -138,10 +141,10 @@ export function DungeonOverview() {
   if (!open) return null;
   const shown = (selected && levels[selected]) || (currentKey && levels[currentKey]) || null;
   return (
-    <PlusModal id="overview" label={ja ? "ダンジョン全体マップ" : "Dungeon overview"} onClose={() => setOverviewOpen(false)}>
+    <PlusModal id="overview" label={o.title} onClose={() => setOverviewOpen(false)}>
       <div className="nh3d-overview">
         <div className="nh3d-overview-header">
-          <span>🗺 {ja ? "ダンジョン全体マップ" : "Dungeon overview"}</span>
+          <span>🗺 {o.title}</span>
           <button type="button" className="nh3d-overview-close" onClick={() => setOverviewOpen(false)}>
             ✕
           </button>
@@ -153,7 +156,7 @@ export function DungeonOverview() {
                 <div className="nh3d-overview-branch-name">{branchNames[group.branch][ja ? 1 : 0]}</div>
                 {group.levels.map((level) => {
                   const title = resolveLevelTitle(level.level, "", locale);
-                  const name = title.special ? title.title : ja ? `地下 ${level.level.depth} 階` : `Level ${level.level.depth}`;
+                  const name = title.special ? title.title : o.level(level.level.depth);
                   const features = featuresOf(level);
                   return (
                     <button
@@ -185,8 +188,6 @@ export function DungeonOverview() {
 }
 
 function LevelMap({ level, isCurrent }: { readonly level: AtlasLevel; readonly isCurrent: boolean }) {
-  const { locale } = useI18n();
-  const ja = locale === "ja";
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const heroX = useAtlasStore((state) => state.heroX);
   const heroY = useAtlasStore((state) => state.heroY);
@@ -253,7 +254,7 @@ function LevelMap({ level, isCurrent }: { readonly level: AtlasLevel; readonly i
         onClick={onClick}
       />
       <div className="nh3d-overview-hint">
-        {ja ? "マス目をクリックするとメモを置けます" : "Click a square to pin a note"}
+        {o.clickToPin}
       </div>
       {editing ? (
         <form
@@ -275,13 +276,13 @@ function LevelMap({ level, isCurrent }: { readonly level: AtlasLevel; readonly i
             autoFocus
             maxLength={120}
             value={draft}
-            placeholder={ja ? "メモ（空にすると削除）" : "Note (empty removes it)"}
+            placeholder={o.notePlaceholder}
             onChange={(event) => setDraft(event.currentTarget.value)}
             onKeyDown={(event) => event.stopPropagation()}
           />
-          <button type="submit">{ja ? "保存" : "Save"}</button>
+          <button type="submit">{o.save}</button>
           <button type="button" onClick={() => setEditing(null)}>
-            {ja ? "やめる" : "Cancel"}
+            {o.cancel}
           </button>
         </form>
       ) : null}
@@ -290,7 +291,7 @@ function LevelMap({ level, isCurrent }: { readonly level: AtlasLevel; readonly i
           {level.notes.map((note) => (
             <li key={note.id}>
               📌 ({note.x}, {note.y}) {note.text}
-              <button type="button" onClick={() => removeAtlasNote(level.key, note.id)} aria-label={ja ? "削除" : "Remove"}>
+              <button type="button" onClick={() => removeAtlasNote(level.key, note.id)} aria-label={o.remove}>
                 ✕
               </button>
             </li>
@@ -303,8 +304,6 @@ function LevelMap({ level, isCurrent }: { readonly level: AtlasLevel; readonly i
 
 /** The note editor the tile menu's "Pin a note" opens. */
 export function MapNoteRequestDialog() {
-  const { locale } = useI18n();
-  const ja = locale === "ja";
   const request = useAtlasStore((state) => state.noteRequest);
   const existing = useAtlasStore((state) =>
     request ? state.levels[request.levelKey]?.notes.find((note) => note.x === request.x && note.y === request.y) ?? null : null,
@@ -318,7 +317,7 @@ export function MapNoteRequestDialog() {
   if (!request) return null;
   const close = () => useAtlasStore.setState({ noteRequest: null });
   return (
-    <PlusModal id="map-note" label={ja ? "メモを置く" : "Pin a note"} onClose={close} escapeClosesFromFields>
+    <PlusModal id="map-note" label={o.pinNote} onClose={close} escapeClosesFromFields>
       <form
         className="nh3d-note-request"
         onSubmit={(event) => {
@@ -328,16 +327,16 @@ export function MapNoteRequestDialog() {
           close();
         }}
       >
-        <div className="nh3d-note-request-title">📌 {ja ? "メモを置く" : "Pin a note"}</div>
+        <div className="nh3d-note-request-title">📌 {o.pinNote}</div>
         <input
           autoFocus
           maxLength={120}
           value={draft}
-          placeholder={ja ? "例: 呪われた鎧を置いた / 店の入口" : "e.g. cursed armor left here / shop door"}
+          placeholder={o.pinPlaceholder}
           onChange={(event) => setDraft(event.currentTarget.value)}
         />
         <div className="nh3d-note-request-actions">
-          <button type="submit">{ja ? "保存" : "Save"}</button>
+          <button type="submit">{o.save}</button>
           {existing ? (
             <button
               type="button"
@@ -346,11 +345,11 @@ export function MapNoteRequestDialog() {
                 close();
               }}
             >
-              {ja ? "削除" : "Remove"}
+              {o.remove}
             </button>
           ) : null}
           <button type="button" onClick={close}>
-            {ja ? "やめる" : "Cancel"}
+            {o.cancel}
           </button>
         </div>
       </form>

@@ -6,7 +6,8 @@ import { gameFrameTime } from "./engine/rendering/frame-time";
 import { WebHaptics } from "web-haptics";
 import { WorkerRuntimeBridge } from "../runtime";
 import { markPortraitAcknowledged, portraitSnapshot, releaseAcknowledgedPortrait, setPortrait } from "../plus/portrait-dialog/store";
-import { isFrameHeld, useHudStore } from "../plus/hud/hud-bus";
+import { useHudStore } from "../plus/hud/hud-bus";
+import { isFrameHeld } from "./helpers/hit-stop-clock";
 import { recordAtlasFrame, resetAtlas } from "../plus/hud/level-atlas";
 import { recordCoreJournal, recordJournalInventory, recordJournalTurn, resetJournal } from "../plus/hud/journal-store";
 import { resetMonsterGlance, setGlancePointer, setGlancedMonsters, setGlancedSquares } from "../plus/monster-glance/store";
@@ -1724,6 +1725,8 @@ class Nethack3DEngine implements Nethack3DEngineController {
 
   private clearScene(): void {
     this.systems.worldMarkers.clear();
+    // Polypiled: a travel stop marked on the old level does not carry over.
+    this.systems.travelStop.clear();
     this.systems.combatAttribution.clearDamageEffects();
     this.systems.bloodGround.disposeBloodGroundOverlayResources();
     this.systems.tilesetAssets.vultureTilesetTranslator?.resetRuntimeMapState();
@@ -2023,6 +2026,7 @@ class Nethack3DEngine implements Nethack3DEngineController {
     this.systems.lineOfFire.dispose();
     this.systems.travelStop.dispose();
     this.systems.worldMarkers.dispose();
+    this.systems.glanceSelection.dispose();
     this.systems.holyLight.dispose();
     this.systems.placeAmbience.dispose();
     Object.values(this.systems.tileMaterials.materials).forEach((material) => material.dispose());
@@ -2042,7 +2046,9 @@ class Nethack3DEngine implements Nethack3DEngineController {
       return;
     }
     // Polypiled: hit-stop holds the last frame for a moment (src/plus/hud/impact.ts).
+    // The held time does not count as a frame's delta either.
     if (!this.systems.webXrPresentation.active && isFrameHeld()) {
+      this.systems.engineState.lastFrameTimeMs = timeMs;
       return;
     }
     this.systems.tileUpdates.flushPendingTileUpdatesForFrame();
@@ -2108,6 +2114,7 @@ class Nethack3DEngine implements Nethack3DEngineController {
     this.systems.damageNumbers.updateDamageEffects(deltaSeconds);
     // Polypiled: after every sprite has moved, bobbed and shaken this frame.
     this.systems.worldMarkers.update(timeMs);
+    this.systems.glanceSelection.update(timeMs);
     this.systems.tileRendering.updateTileRevealFades(timeMs);
     this.systems.vultureWalls.updateVultureDoorPlaneRenderOrdering();
     this.systems.vultureWalls.updateIronBarsWallPlaneVisibility();

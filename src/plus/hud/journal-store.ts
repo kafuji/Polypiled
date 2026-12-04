@@ -1,3 +1,4 @@
+import { readOwnedStorage } from "./game-owner";
 import { create } from "zustand";
 import type { InventoryObject, InventoryState } from "../../runtime/inventory-state";
 
@@ -361,7 +362,7 @@ export function resetJournal(): void {
   useJournalStore.setState({ owner: null, core: null, clues: [], prices: {}, open: false, turn: 0 });
 }
 
-/** Ties the journal to the hero's name; loads what was kept for them. */
+/** Ties the journal to a game (gameOwnerKey); loads what was kept for it. */
 export function setJournalOwner(name: string): void {
   const owner = name.trim();
   const state = useJournalStore.getState();
@@ -391,7 +392,7 @@ function scheduleSave(): void {
 
 function loadStored(owner: string): { clues: IntrinsicClue[]; prices: Record<string, PriceNote> } | null {
   try {
-    const raw = window.localStorage.getItem(STORAGE_PREFIX + owner);
+    const raw = readOwnedStorage(window.localStorage, STORAGE_PREFIX, owner);
     if (!raw) return null;
     const data = JSON.parse(raw) as { v?: number; clues?: unknown; prices?: unknown };
     if (data.v !== 1) return null;

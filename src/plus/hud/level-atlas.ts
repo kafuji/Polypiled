@@ -1,3 +1,4 @@
+import { readOwnedStorage } from "./game-owner";
 import { create } from "zustand";
 import { KnowledgeTerrain, type KnowledgeLevel } from "../../runtime/knowledge";
 import { levelKey } from "./level-titles";
@@ -132,7 +133,7 @@ export function resetAtlas(): void {
   useAtlasStore.setState({ owner: null, levels: {}, currentKey: null, noteRequest: null, overviewOpen: false });
 }
 
-/** Ties the atlas to the hero's name; loads what was kept for them. */
+/** Ties the atlas to a game (gameOwnerKey); loads what was kept for it. */
 export function setAtlasOwner(name: string): void {
   const owner = name.trim();
   const state = useAtlasStore.getState();
@@ -210,7 +211,7 @@ function scheduleSave(): void {
 
 function loadStored(owner: string): Record<string, AtlasLevel> | null {
   try {
-    const raw = window.localStorage.getItem(STORAGE_PREFIX + owner);
+    const raw = readOwnedStorage(window.localStorage, STORAGE_PREFIX, owner);
     if (!raw) return null;
     const data = JSON.parse(raw) as { v?: number; levels?: unknown[] };
     if (data.v !== 1 || !Array.isArray(data.levels)) return null;

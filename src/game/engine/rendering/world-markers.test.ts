@@ -96,8 +96,8 @@ describe("world markers in a scene", () => {
     const markers = new WorldMarkers({
       renderPipeline,
       camera: cameraDeps,
-      engineState: { clientOptions: { hudMonsterMoods: true } },
-      terminalRendering: { isTerminalDisplayMode: () => false, terminalRenderOptionStates: { hilitePet: true } },
+      engineState: { clientOptions: { hudMonsterMoods: true, hudPetHearts: true } },
+      terminalRendering: { isTerminalDisplayMode: () => false },
       entityGrounding: grounding,
       playerKnowledge: { monsters: [{ x: 3, y: 4, sense: "sight", id: 5, tileIndex: null, glyph: null, warningLevel: 0, pet: true, peaceful: false, steed: false, hero: false }] },
       travelStop: { stopMarker: () => ({ x: 3, y: 4, color: 0xff5a3c, opacity: 1 }) },

@@ -5,6 +5,9 @@ import { useGameStore } from "../../state/gameStore";
 import { collectRecapLines, recapStateText, RECAP_TURNS } from "./death-recap";
 import { askAdvisor, describeApiError } from "../agent/agent-brain";
 import { loadAdvisorSettings } from "../agent/AgentPanel";
+import { plusStrings } from "../../ui/app/shared/translations";
+
+const d = plusStrings.hud.deathRecap;
 
 /**
  * Polypiled: the death recap (死亡時の振り返り), under the tombstone. The
@@ -22,7 +25,6 @@ const REVIEW_QUESTION =
 
 export function DeathRecap({ enabled }: { readonly enabled: boolean }) {
   const { locale } = useI18n();
-  const ja = locale === "ja";
   const messages = useGameStore((state) => state.gameMessages);
   const turns = useGameStore((state) => state.gameMessageTurns);
   const damage = useGameStore((state) => state.gameMessageDamage);
@@ -60,16 +62,16 @@ export function DeathRecap({ enabled }: { readonly enabled: boolean }) {
   return (
     <div className="nh3d-death-recap">
       <div className="nh3d-death-recap-title">
-        {ja ? `最期の${RECAP_TURNS}ターン` : `The last ${RECAP_TURNS} turns`}
+        {d.lastTurns(RECAP_TURNS)}
         {totalTaken > 0 ? (
-          <span className="nh3d-death-recap-sum">{ja ? `（受けたダメージ 計${totalTaken}）` : ` (damage taken: ${totalTaken})`}</span>
+          <span className="nh3d-death-recap-sum">{d.damageTaken(totalTaken)}</span>
         ) : null}
       </div>
       {gameOver.deathMessage ? <div className="nh3d-death-recap-cause">☠ {presentGameMessage(gameOver.deathMessage, locale).text}</div> : null}
       <ol className="nh3d-death-recap-lines">
         {lines.map((line, index) => (
           <li key={index} className={line.taken > 0 ? "is-hurt" : undefined}>
-            <span className="nh3d-death-recap-turn">{line.turn !== null ? (ja ? `${line.turn}` : `T${line.turn}`) : ""}</span>
+            <span className="nh3d-death-recap-turn">{line.turn !== null ? (d.turn(line.turn)) : ""}</span>
             <span>{presentGameMessage(line.text, locale).text}</span>
             {line.taken > 0 ? <span className="nh3d-death-recap-damage">−{line.taken}</span> : null}
           </li>
@@ -79,16 +81,24 @@ export function DeathRecap({ enabled }: { readonly enabled: boolean }) {
         <div className="nh3d-death-recap-ai">
           {review === null ? (
             <button type="button" className="nh3d-menu-action-button" onClick={() => void runReview()}>
-              🤖 {ja ? "AI に振り返ってもらう" : "Ask the AI for a review"}
+              🤖 {d.askReview}
             </button>
           ) : (
             <div className={`nh3d-death-recap-review is-${review.status}`}>
-              {review.text || (ja ? "考えています…" : "Thinking…")}
+              {review.text || (d.thinking)}
+              {/* Polypiled: a failed review can be asked again. */}
+              {review.status === "error" ? (
+                <div>
+                  <button type="button" className="nh3d-menu-action-button" onClick={() => void runReview()}>
+                    🤖 {d.retryReview}
+                  </button>
+                </div>
+              ) : null}
             </div>
           )}
           {review === null ? (
             <div className="nh3d-death-recap-note">
-              {ja ? "ゲーム内エージェントの API キーで Claude に問い合わせます（API 料金がかかります）。" : "Asks Claude with the in-game agent's API key (API charges apply)."}
+              {d.reviewNote}
             </div>
           ) : null}
         </div>

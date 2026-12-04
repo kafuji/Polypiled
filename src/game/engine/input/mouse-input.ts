@@ -587,14 +587,32 @@ export class MouseInput {
     }
   }
 
+  /** Where the pointer last rested on the map, for looking the square up again. */
+  private glancePointerAt: { clientX: number; clientY: number } | null = null;
+
   /** Polypiled: tell the monster hover label which map square the pointer rests on. */
   private updateMonsterGlancePointer(event: MouseEvent | null): void {
     if (!event || event.target !== this.dependencies.renderPipeline.renderer.domElement) {
+      this.glancePointerAt = null;
       setGlancePointer(null);
       return;
     }
+    this.glancePointerAt = { clientX: event.clientX, clientY: event.clientY };
     const tile = this.dependencies.pointerTargeting.getTilePositionFromClientCoordinates(event.clientX, event.clientY);
     setGlancePointer(tile ? { tileX: tile.x, tileY: tile.y, clientX: event.clientX, clientY: event.clientY } : null);
+  }
+
+  /** Polypiled: the camera moved under a resting pointer; the label follows the square now under it. */
+  refreshMonsterGlancePointer(): void {
+    const at = this.glancePointerAt;
+    if (!at) return;
+    if (this.dependencies.promptDialogs.isMapInputBlocked() || this.dependencies.movementInput.isFpsMode()) {
+      this.glancePointerAt = null;
+      setGlancePointer(null);
+      return;
+    }
+    const tile = this.dependencies.pointerTargeting.getTilePositionFromClientCoordinates(at.clientX, at.clientY);
+    setGlancePointer(tile ? { tileX: tile.x, tileY: tile.y, clientX: at.clientX, clientY: at.clientY } : null);
   }
 
   handleMouseMove(event: MouseEvent): void {

@@ -4,6 +4,7 @@ import type { PlayerStatusBadge } from "../../ui/app/status/conditions";
 import { useI18n } from "../../i18n";
 import { translateStatusBadgeLabel } from "../../i18n/status-text";
 import { resolveConditionHelp } from "./condition-help";
+import { plusStrings } from "../../ui/app/shared/translations";
 import "./hud.css";
 
 /**
@@ -89,7 +90,7 @@ export function StatusBadge({ status }: { status: PlayerStatusBadge }) {
             <div>{text.what}</div>
             {text.cure ? (
               <div className="nh3d-hud-badge-help-cure">
-                {locale === "ja" ? "対処: " : "What helps: "}
+                {plusStrings.hud.badgeCure}
                 {text.cure}
               </div>
             ) : null}

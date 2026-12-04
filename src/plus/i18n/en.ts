@@ -37,6 +37,11 @@ export const plusEn = {
       description:
         "Show small icons over monsters you see: fleeing, peaceful, or faster than you.",
     },
+    hudPetHearts: {
+      label: "Pet hearts",
+      description:
+        "Show a heart over your pets.",
+    },
     hudConditionNotices: {
       label: "Condition notices",
       description:
@@ -610,6 +615,8 @@ export const plusEn = {
       weight: "Leave things heavier than (0: no limit)",
       ignoredLines: "Lines not starting with < or > are ignored: ",
       saveApply: "Save and apply",
+      description: "Choose what you pick up by walking over it. Saving replaces the game's own autopickup options.",
+      exceptions: "Exceptions (one per line: <name always picks up, >name never does; regular expressions)",
       unsaved: "Changed; saved when you confirm the options",
     },
     levelTitleDepth: (depth: number) => `Dlvl ${depth}`,

@@ -121,6 +121,8 @@ const jaPlusTranslations: LocaleOverrides<TranslationDictionary> = {
         weight: "これより重い物は拾わない（0 で制限なし）",
         ignoredLines: "< か > で始まらない行は無視されます: ",
         saveApply: "保存して適用",
+        description: "歩いて乗ったときに自動で拾う物を決めます。保存するとゲーム本来の autopickup 設定を置き換えます。",
+        exceptions: "例外（1 行に 1 つ。<名前 は必ず拾う、>名前 は拾わない。正規表現）",
         unsaved: "変更あり。オプションを確定すると保存します",
       },
       levelTitleDepth: (depth: number) => `地下 ${depth} 階`,
@@ -211,6 +213,11 @@ const jaPlusTranslations: LocaleOverrides<TranslationDictionary> = {
         label: "モンスターの様子アイコン",
         description:
           "見えているモンスターの頭上に、逃走中・友好的・自分より速いといった様子を小さなアイコンで表示します。",
+      },
+      hudPetHearts: {
+        label: "ペットのハート",
+        description:
+          "ペットの頭上にハートを表示します。",
       },
       hudConditionNotices: {
         label: "状態の通知",

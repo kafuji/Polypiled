@@ -234,7 +234,9 @@ export class WorldMarkers {
       return entry;
     };
     if (!this.dependencies.terminalRendering.isTerminalDisplayMode()) {
-      if (this.dependencies.terminalRendering.terminalRenderOptionStates.hilitePet) {
+      // Polypiled: the client's own option, on by default; not the game's hilite_pet,
+      // which is off unless set and only meant for the terminal's highlight.
+      if (this.dependencies.engineState.clientOptions.hudPetHearts) {
         for (const monster of this.dependencies.playerKnowledge.monsters) {
           if (wearsPetHeart(monster)) square(monster.x, monster.y).icons = ["heart"];
         }
