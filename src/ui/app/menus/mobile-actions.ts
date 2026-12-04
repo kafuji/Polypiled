@@ -1,6 +1,8 @@
 import {
+  plusStrings,
   t
 } from "../shared/translations";
+import { CLIENT_ACTIONS } from "../../../plus/ui/client-actions";
 
 /** Mobile quick-action catalog and action sheet contracts. */
 export type MobileActionEntry = {
@@ -52,6 +54,9 @@ export const mobileActions: MobileActionEntry[] = [
     kind: "extended",
     value: "takeoff",
   },
+  // Polypiled: the client's own dialogs (plus/ui/client-actions.ts).
+  { id: "overview", label: plusStrings.hud.actions.overview, kind: "quick", value: CLIENT_ACTIONS.overview },
+  { id: "journal", label: plusStrings.hud.actions.journal, kind: "quick", value: CLIENT_ACTIONS.journal },
   {
     id: "extended",
     label: t.mobileActions.extended,

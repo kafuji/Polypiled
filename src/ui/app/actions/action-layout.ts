@@ -8,7 +8,8 @@ export const defaultActionLayout: ActionLayout = {
   desktopHotbar: ["character", "inventory"],
   menuActions: mobileActions.map(a => a.kind === "extended" ? `command:${a.value}` : a.id),
 };
-const builtins = new Set(["character", "inventory", "log", "pickup", "search", "menu", "wait", "loot", "open", "extended"]);
+// Polypiled: overview and journal open the client's own dialogs.
+const builtins = new Set(["character", "inventory", "log", "pickup", "search", "menu", "wait", "loot", "open", "extended", "overview", "journal"]);
 export function isActionId(id: unknown): id is string {
   return typeof id === "string" && (builtins.has(id) || /^command:[a-z][a-z0-9_-]{0,79}$/.test(id));
 }

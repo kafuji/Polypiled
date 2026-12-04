@@ -3,8 +3,10 @@ import AnimatedDialog from "../../modals/AnimatedDialog";
 import type * as React from "react";
 import {
   commonStrings,
+  plusStrings,
   t
 } from "../shared/translations";
+import { runClientAction, CLIENT_ACTIONS } from "../../../plus/ui/client-actions";
 import {
   requestGameQuit
 } from "../shared/platform";
@@ -106,6 +108,27 @@ export function usePauseMenu(dependencies: UsePauseMenuDependencies) {
                   type="button"
                 >
                   {t.dialogs.pauseMenu.resume}
+                </button>
+                {/* Polypiled: the client's own dialogs. */}
+                <button
+                  className="nh3d-choice-button"
+                  onClick={() => {
+                    setIsPauseMenuVisible(false);
+                    runClientAction(CLIENT_ACTIONS.overview);
+                  }}
+                  type="button"
+                >
+                  {plusStrings.hud.actions.overview}
+                </button>
+                <button
+                  className="nh3d-choice-button"
+                  onClick={() => {
+                    setIsPauseMenuVisible(false);
+                    runClientAction(CLIENT_ACTIONS.journal);
+                  }}
+                  type="button"
+                >
+                  {plusStrings.hud.actions.journal}
                 </button>
                 <QuestWebXrButton className="nh3d-choice-button" />
                 <button

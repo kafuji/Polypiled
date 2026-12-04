@@ -12,7 +12,17 @@ import { translateDiscoveryReport } from "../../i18n/discovery-text";
 import { translateReportLine } from "../../i18n/report-text";
 import { hasPaintedPortrait, portraitActor } from "./actors";
 import { portraitSnapshot, subscribePortrait } from "./store";
+import { plusStrings } from "../../ui/app/shared/translations";
 import "./portrait-dialog.css";
+
+/** Steps of the amount buttons under the offer field, for a gamepad or a quick tap. */
+const OFFER_STEPS = [-100, -10, 10, 100] as const;
+
+/** The offer field's value moved by `step`, never below 0 nor past ten digits. */
+export function steppedOffer(value: string, step: number): string {
+  const current = /^\d{1,10}$/.test(value) ? Number(value) : 0;
+  return String(Math.min(9_999_999_999, Math.max(0, current + step)));
+}
 
 const labels: Record<string, [string, string]> = {
   shopkeeper: ["Shopkeeper", "店主"], nurse: ["Nurse", "看護師"],
@@ -87,6 +97,7 @@ export function PortraitDialog() {
   if (!scene) return null;
   const actor = portraitActor(scene.actor, scene.tileIndex);
   const narration = actor === "narration";
+  const s = plusStrings.hud.portrait;
   const label = labels[actor]?.[locale === "ja" ? 1 : 0] ?? translateMonsterName(actor.replace(/_/g, " "), locale);
   const prompt = scene.input ? translateGamePrompt(scene.text, locale) : scene.text;
   const lines = scene.document ? scene.text.split("\n") : undefined;
@@ -100,11 +111,16 @@ export function PortraitDialog() {
   const portrait = narration ? null : hasPaintedPortrait(actor) ? `assets/portraits/${actor}.png`
     : scene.preview ?? (/^[a-z0-9_]+$/.test(actor) && !["pet", "chat"].includes(actor)
       ? `assets/vulture/win/vulture/gamedata/tiles/monster.pm_${actor}.png` : null);
+  // Polypiled: data-nh3d-modal lets the gamepad move between the buttons and press them
+  // (controller-dialogs.ts); B arrives as Escape. A click on a document's text
+  // (to select or scroll it) does not turn the page.
   return <dialog ref={dialog} className="portrait-dialog" aria-labelledby={narration ? undefined : "portrait-speaker"}
-    aria-label={narration ? (locale === "ja" ? "状況描写" : "Narration") : undefined}
+    aria-label={narration ? s.narration : undefined}
+    data-nh3d-modal="portrait"
     onCancel={event => event.preventDefault()}
     onClick={event => {
       event.stopPropagation();
+      if (scene.document && event.target === body.current) return;
       if (!scene.input) scene.acknowledge();
     }}>
     <div className="portrait-stage">
@@ -116,21 +132,26 @@ export function PortraitDialog() {
         <p ref={body} tabIndex={scene.document ? 0 : undefined}>{text}</p>
         <div className="portrait-actions">
           {scene.input === "yes-no" ? <>
-            <button type="button" data-answer="y" onClick={() => scene.acknowledge("y")}>{locale === "ja" ? "はい" : "Yes"} <kbd>Y</kbd></button>
-            <button type="button" data-answer="n" onClick={() => scene.acknowledge("n")}>{locale === "ja" ? "いいえ" : "No"} <kbd>N</kbd></button>
+            <button type="button" data-answer="y" onClick={() => scene.acknowledge("y")}>{s.yes} <kbd>Y</kbd></button>
+            <button type="button" data-answer="n" onClick={() => scene.acknowledge("n")}>{s.no} <kbd>N</kbd></button>
             {scene.choices === "ynq" && <button type="button" data-answer="q" onClick={() => scene.acknowledge("q")}>
-              {locale === "ja" ? "やめる" : "Cancel"} <kbd>Q / Esc</kbd>
+              {s.cancel} <kbd>Q / Esc</kbd>
             </button>}
           </> : scene.input === "offer" ? <form onSubmit={event => {
             event.preventDefault();
             const value = offerField.current?.value ?? "";
             if (/^\d{1,10}$/.test(value)) scene.acknowledge(value);
           }}>
-            <input ref={offerField} aria-label={locale === "ja" ? "提示額" : "Offer amount"} placeholder="0" inputMode="numeric" pattern="[0-9]{1,10}" maxLength={10} required />
-            <button type="submit">{locale === "ja" ? "提示する" : "Offer"}</button>
-            <button type="button" onClick={() => scene.acknowledge("0")}>{locale === "ja" ? "断る" : "Refuse"}</button>
+            <input ref={offerField} aria-label={s.offerAmount} placeholder="0" inputMode="numeric" pattern="[0-9]{1,10}" maxLength={10} required />
+            <span className="portrait-offer-steps">
+              {OFFER_STEPS.map(step => <button type="button" key={step} onClick={() => {
+                if (offerField.current) offerField.current.value = steppedOffer(offerField.current.value, step);
+              }}>{step > 0 ? `+${step}` : `−${-step}`}</button>)}
+            </span>
+            <button type="submit">{s.offer}</button>
+            <button type="button" onClick={() => scene.acknowledge("0")}>{s.refuse}</button>
           </form> : <button type="button">
-            {locale === "ja" ? "次へ" : "Continue"} ▸ <kbd>Enter / Space / Esc</kbd>
+            {s.continue} ▸ <kbd>Enter / Space / Esc</kbd>
           </button>}
         </div>
       </div>

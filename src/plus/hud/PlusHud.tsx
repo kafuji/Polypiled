@@ -12,15 +12,16 @@ import { levelKey, resolveLevelTitle } from "./level-titles";
 import { fixedProcedure } from "../../game/engine/ui/inventory-procedures";
 import { autopickupOperation, loadAutopickupRules } from "./autopickup-rules";
 import { DungeonOverview, DungeonOverviewButton, MapNoteRequestDialog } from "./DungeonOverview";
-import { featuresOf, setAtlasOwner, useAtlasStore } from "./level-atlas";
+import { featuresOf, setAtlasOwner, setOverviewOpen, useAtlasStore } from "./level-atlas";
 import { AchievementNotices, JournalButton, JournalDialog } from "./Journal";
-import { recordJournalMessage, setJournalOwner } from "./journal-store";
+import { recordJournalMessage, setJournalOpen, setJournalOwner, useJournalStore } from "./journal-store";
 import { TERRAIN_HINTS, loadSeenHints, resolveMessageHint, saveSeenHints, type FirstHint } from "./first-hints";
 import { hudTimeout, setHudPauseReason } from "./hud-clock";
 import { clearNotifications, HudLaneView, notify } from "./notification-host";
 import { clearCenterFeed, noteConditionNotice } from "./center-feed";
 import { CenterFeed } from "./CenterFeed";
 import { usePlusModalOpen } from "../../state/plus-modals";
+import { CLIENT_ACTIONS, clientActionForKey, runClientAction } from "../ui/client-actions";
 import { portraitSnapshot, subscribePortrait } from "../portrait-dialog/store";
 import "./hud.css";
 
@@ -70,6 +71,7 @@ function PlusHudLayer(props: PlusHudProps) {
       ) : null}
       <HeldSearchRing />
       <AutopickupRulesSync />
+      <ClientActionKeys paused={props.hidden} />
       <AtlasOwnerSync name={props.playerStats.name} />
       <DungeonOverview />
       <MapNoteRequestDialog />
@@ -342,6 +344,53 @@ function ImpactFeel({ maxHp }: { maxHp: number }) {
       offMessage();
     };
   }, []);
+  return null;
+}
+
+// ---------------------------------------------------------------------------
+
+/**
+ * F4 opens the dungeon overview and F8 the adventure log (client-actions.ts);
+ * the same key closes it again. Not while the game asks something or a game
+ * window is open, nor while typing.
+ */
+function ClientActionKeys({ paused }: { readonly paused: boolean }) {
+  useEffect(() => {
+    if (paused) return;
+    const onKeyDown = (event: KeyboardEvent): void => {
+      const action = clientActionForKey(event);
+      if (!action) return;
+      const target = event.target as HTMLElement | null;
+      if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable)) return;
+      const overviewOpen = useAtlasStore.getState().overviewOpen;
+      const journalOpen = useJournalStore.getState().open;
+      const ownOpen = action === CLIENT_ACTIONS.overview ? overviewOpen : journalOpen;
+      if (!ownOpen) {
+        const store = useGameStore.getState();
+        const busy = store.inventory.visible
+          || !!store.question
+          || !!store.directionQuestion
+          || !!store.infoMenu
+          || !!store.textInput
+          || !!store.positionRequest
+          || store.positionInputActive
+          || store.gameOver.active
+          || store.newGamePrompt.visible
+          || store.inventoryScreenOpen;
+        if (busy) return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      if (ownOpen) {
+        if (action === CLIENT_ACTIONS.overview) setOverviewOpen(false);
+        else setJournalOpen(false);
+      } else {
+        runClientAction(action);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
+  }, [paused]);
   return null;
 }
 
