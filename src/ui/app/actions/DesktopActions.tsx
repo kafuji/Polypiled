@@ -4,6 +4,7 @@ import { actionCatalog, formatActionLabel, runCustomCommand } from "./action-cat
 import { QuestWebXrButton } from "../../../quest/webxr/QuestWebXrControls";
 import type { Nh3dClientOptions, InventoryDialogState, Nethack3DEngineController } from "../../../game/ui-types";
 import type * as React from "react";
+import { topInsetFromBottom, useTrackedEdge } from "../shared/use-tracked-edge";
 import {
   t
 } from "../shared/translations";
@@ -39,9 +40,11 @@ export function DesktopActions({
 }: DesktopActionsProps) {
   const layout = useActionLayout();
   const catalog = actionCatalog(actionCommandNames);
+  // Polypiled: the desktop message log stops above these buttons (app.scss).
+  const buttonsRef = useTrackedEdge("--nh3d-desktop-bottom-actions-top-inset", topInsetFromBottom);
   return (
     isDesktopGameRunning && !clientOptions.controllerEnabled ? (
-      <div className="nh3d-desktop-bottom-actions">
+      <div className="nh3d-desktop-bottom-actions" ref={buttonsRef}>
         <QuestWebXrButton />
         {wizardCommandsSupported ? (
           <button

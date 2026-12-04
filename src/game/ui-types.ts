@@ -360,6 +360,11 @@ export type Nh3dClientOptions = {
   hudDeathRecap: boolean;
   hudFirstTimeHints: boolean;
   hudMonsterMoods: boolean;
+  hudConditionNotices: boolean;
+  hudActionButtons: boolean;
+  hudStopReason: boolean;
+  hudAchievementNotices: boolean;
+  hudMapJournalButtons: boolean;
   hudFootsteps: boolean;
   hudAmbientSound: boolean;
   portraitDialog: boolean;
@@ -547,6 +552,11 @@ export const defaultNh3dClientOptions: Nh3dClientOptions = {
   hudDeathRecap: true,
   hudFirstTimeHints: true,
   hudMonsterMoods: true,
+  hudConditionNotices: true,
+  hudActionButtons: true,
+  hudStopReason: true,
+  hudAchievementNotices: true,
+  hudMapJournalButtons: true,
   hudFootsteps: true,
   hudAmbientSound: true,
   portraitDialog: true,
@@ -1432,6 +1442,26 @@ export function normalizeNh3dClientOptions(
       typeof overrides?.hudMonsterMoods === "boolean"
         ? overrides.hudMonsterMoods
         : defaultNh3dClientOptions.hudMonsterMoods,
+    hudConditionNotices:
+      typeof overrides?.hudConditionNotices === "boolean"
+        ? overrides.hudConditionNotices
+        : defaultNh3dClientOptions.hudConditionNotices,
+    hudActionButtons:
+      typeof overrides?.hudActionButtons === "boolean"
+        ? overrides.hudActionButtons
+        : defaultNh3dClientOptions.hudActionButtons,
+    hudStopReason:
+      typeof overrides?.hudStopReason === "boolean"
+        ? overrides.hudStopReason
+        : defaultNh3dClientOptions.hudStopReason,
+    hudAchievementNotices:
+      typeof overrides?.hudAchievementNotices === "boolean"
+        ? overrides.hudAchievementNotices
+        : defaultNh3dClientOptions.hudAchievementNotices,
+    hudMapJournalButtons:
+      typeof overrides?.hudMapJournalButtons === "boolean"
+        ? overrides.hudMapJournalButtons
+        : defaultNh3dClientOptions.hudMapJournalButtons,
     hudFootsteps:
       typeof overrides?.hudFootsteps === "boolean"
         ? overrides.hudFootsteps

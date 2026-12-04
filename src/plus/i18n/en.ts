@@ -37,6 +37,31 @@ export const plusEn = {
       description:
         "Show small icons over monsters you see: fleeing, peaceful, or faster than you.",
     },
+    hudConditionNotices: {
+      label: "Condition notices",
+      description:
+        "When you gain a condition such as hunger or confusion, a card on the right says what it does.",
+    },
+    hudActionButtons: {
+      label: "Skill and altar buttons",
+      description:
+        "Show a button when skills can be advanced, and one to check unknown items while standing on an altar.",
+    },
+    hudStopReason: {
+      label: "Why travel stopped",
+      description:
+        "When travel or running stops on its own, say why at the bottom of the screen.",
+    },
+    hudAchievementNotices: {
+      label: "Achievement notices",
+      description:
+        "Announce achievements at the top of the screen as you earn them.",
+    },
+    hudMapJournalButtons: {
+      label: "Map and log buttons",
+      description:
+        "Show the dungeon overview and adventure log buttons on the right.",
+    },
     hudImpactEffects: {
       label: "Impact feel",
       description:

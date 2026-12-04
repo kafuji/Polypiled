@@ -1,5 +1,34 @@
 /* Polypiled HUD layer (src/plus/hud). */
 
+/* Shared looks for HUD panels and buttons. The text follows the client's
+   font scale; narrow screens tighten the gaps and touch gets bigger targets.
+   On :root because the badge help is portalled outside the layer. */
+:root {
+  --nh3d-hud-font-scale: var(--nh3d-ui-font-scale, 1);
+  --nh3d-hud-panel-bg: rgba(8, 18, 32, 0.9);
+  --nh3d-hud-panel-border: rgba(143, 208, 255, 0.45);
+  --nh3d-hud-text: #e3f1ff;
+  --nh3d-hud-radius: 10px;
+  --nh3d-hud-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  --nh3d-hud-gap: 14px;
+  --nh3d-hud-button-size: 40px;
+  --nh3d-hud-column-width: clamp(150px, 34vw, 250px);
+}
+
+@media (max-width: 640px), (max-height: 480px) {
+  :root {
+    --nh3d-hud-gap: 8px;
+    --nh3d-hud-font-scale: calc(var(--nh3d-ui-font-scale, 1) * 0.9);
+    --nh3d-hud-column-width: clamp(140px, 42vw, 210px);
+  }
+}
+
+@media (pointer: coarse) {
+  :root {
+    --nh3d-hud-button-size: 44px;
+  }
+}
+
 /* The layer covers the play area (app.scss --nh3d-play-*), so 50% and the
    right edge mean the map's centre and edge, not the window's. */
 .nh3d-hud-layer {
@@ -42,12 +71,57 @@
 }
 
 .nh3d-hud-lane-right {
-  top: calc(var(--nh3d-minimap-bottom, 134px) + 10px);
-  right: 14px;
-  width: min(250px, 62vw);
-  /* Stops above the overview button at the middle of the right edge. */
-  max-height: calc(50% - var(--nh3d-minimap-bottom, 134px) - 40px);
+  /* In the right column, under its buttons: as many notices as fit. With
+     the column full, the newest stay and the oldest are cut off above. */
+  position: static;
+  width: 100%;
+  min-height: 0;
+  flex: 0 1 auto;
   justify-content: flex-end;
+}
+
+/* ---- Right column ---------------------------------------------------- */
+
+/* Everything on the right edge stacks under the minimap: the map and log
+   buttons, the skill and altar buttons, then condition notices. It ends
+   above the touch hotbar or the collapsed mobile log. */
+.nh3d-hud-right-column {
+  position: absolute;
+  top: calc(var(--nh3d-minimap-bottom, 134px) + 10px);
+  right: var(--nh3d-hud-gap);
+  bottom: calc(var(--nh3d-play-bottom, 0px) + 12px);
+  width: var(--nh3d-hud-column-width);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+  min-height: 0;
+}
+
+.nh3d-hud-right-buttons {
+  display: flex;
+  gap: 8px;
+  flex: none;
+}
+
+.nh3d-hud-right-buttons:empty {
+  display: none;
+}
+
+/* ---- Bottom lane ----------------------------------------------------- */
+
+/* The bottom centre, above the floor panel, the touch hotbar and the
+   collapsed mobile log: a first-time hint, and under it why travel stopped. */
+.nh3d-hud-bottom-lane {
+  position: absolute;
+  left: 50%;
+  bottom: calc(max(var(--nh3d-play-bottom, 0px), var(--nh3d-floor-panel-top-inset, 0px)) + 12px);
+  transform: translateX(-50%);
+  width: min(640px, 92%);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
 }
 
 /* ---- Status badges -------------------------------------------------- */
@@ -73,14 +147,24 @@
   z-index: var(--nh3d-z-tooltip, 2700);
   max-width: 290px;
   padding: 8px 10px;
-  border-radius: 8px;
-  background: rgba(8, 18, 32, 0.96);
-  border: 1px solid rgba(160, 200, 255, 0.35);
-  color: #e6eef8;
-  font-size: 13px;
+  border-radius: var(--nh3d-hud-radius);
+  background: var(--nh3d-hud-panel-bg);
+  border: 1px solid var(--nh3d-hud-panel-border);
+  color: var(--nh3d-hud-text);
+  font-size: calc(13px * var(--nh3d-hud-font-scale));
   line-height: 1.45;
-  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+  box-shadow: var(--nh3d-hud-shadow);
   pointer-events: none;
+}
+
+/* Tapping or focusing a badge explains it too (StatusBadge.tsx). */
+.nh3d-hud-badge[role="button"] {
+  cursor: help;
+}
+
+.nh3d-hud-badge:focus-visible {
+  outline: 2px solid rgba(143, 208, 255, 0.9);
+  outline-offset: 1px;
 }
 
 .nh3d-hud-badge-help.is-danger { border-color: rgba(255, 110, 110, 0.6); }
@@ -114,12 +198,12 @@
 .nh3d-hud-notice {
   flex: none;
   padding: 8px 12px;
-  border-radius: 8px;
+  border-radius: var(--nh3d-hud-radius);
   border-left: 4px solid #ffcc55;
-  background: rgba(10, 20, 34, 0.9);
-  color: #e8eef6;
-  font-size: 13px;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
+  background: var(--nh3d-hud-panel-bg);
+  color: var(--nh3d-hud-text);
+  font-size: calc(13px * var(--nh3d-hud-font-scale));
+  box-shadow: var(--nh3d-hud-shadow);
   animation: nh3d-hud-notice-in 3600ms ease both;
 }
 
@@ -128,7 +212,7 @@
 
 .nh3d-hud-notice-title {
   font-weight: bold;
-  font-size: 15px;
+  font-size: calc(15px * var(--nh3d-hud-font-scale));
 }
 
 .nh3d-hud-notice-body {
@@ -266,13 +350,13 @@
 /* ---- Enhance -------------------------------------------------------- */
 
 .nh3d-hud-enhance {
-  position: absolute;
-  /* Under the minimap, not inside it; new-condition notices start below. */
-  top: calc(var(--nh3d-minimap-bottom, 134px) + 10px);
-  right: 14px;
+  /* In the right column (PlusHud.tsx). */
+  flex: none;
+  max-width: 100%;
   pointer-events: auto;
   padding: 6px 12px;
   border-radius: 16px;
+  font-size: calc(13px * var(--nh3d-hud-font-scale));
   border: 1px solid rgba(255, 215, 110, 0.9);
   background: rgba(60, 44, 8, 0.88);
   color: #ffe9a6;
@@ -380,13 +464,14 @@
 /* ---- Altar check ---------------------------------------------------- */
 
 .nh3d-hud-altar {
-  position: absolute;
-  left: 50%;
-  top: calc(var(--nh3d-safe-area-top, 0px) + 96px);
-  transform: translateX(-50%);
+  /* In the right column (PlusHud.tsx), under the skill button. */
+  flex: none;
+  max-width: 100%;
+  text-align: left;
   pointer-events: auto;
-  padding: 7px 16px;
-  border-radius: 18px;
+  padding: 7px 14px;
+  border-radius: 16px;
+  font-size: calc(13px * var(--nh3d-hud-font-scale));
   border: 1px solid rgba(255, 226, 150, 0.85);
   background: rgba(40, 32, 12, 0.9);
   color: #fff0c2;
@@ -402,17 +487,17 @@
 /* ---- Travel stop reason --------------------------------------------- */
 
 .nh3d-hud-stop-reason {
-  position: absolute;
-  left: 50%;
-  /* Above the floor panel when it is taller than the usual gap. */
-  bottom: max(calc(var(--nh3d-safe-area-bottom, 0px) + 120px), calc(var(--nh3d-floor-panel-top-inset, 0px) + 12px));
-  transform: translateX(-50%);
+  /* In the bottom lane (PlusHud.tsx). */
+  flex: none;
+  max-width: 100%;
   padding: 5px 14px;
   border-radius: 14px;
-  background: rgba(8, 18, 32, 0.9);
+  background: var(--nh3d-hud-panel-bg);
   border: 1px solid rgba(143, 208, 255, 0.6);
-  color: #e3f1ff;
-  font-size: 14px;
+  color: var(--nh3d-hud-text);
+  font-size: calc(14px * var(--nh3d-hud-font-scale));
+  overflow: hidden;
+  text-overflow: ellipsis;
   white-space: nowrap;
   animation: nh3d-hud-stop-in 2600ms ease both;
 }
@@ -435,8 +520,8 @@
 .nh3d-hud-stop-reason.is-objects > span { background: #ffd25a; }
 
 @keyframes nh3d-hud-stop-in {
-  0% { opacity: 0; transform: translate(-50%, 12px); }
-  10% { opacity: 1; transform: translate(-50%, 0); }
+  0% { opacity: 0; transform: translateY(12px); }
+  10% { opacity: 1; transform: none; }
   85% { opacity: 1; }
   100% { opacity: 0; }
 }
@@ -489,21 +574,21 @@
 }
 
 /* Polypiled: dungeon overview (1-d) and map notes (1-e) */
-.nh3d-hud-overview-button {
-  position: absolute;
-  right: 14px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
+.nh3d-hud-overview-button,
+.nh3d-hud-journal-button {
+  /* In the right column's button row (PlusHud.tsx). */
+  flex: none;
+  width: var(--nh3d-hud-button-size);
+  height: var(--nh3d-hud-button-size);
+  border-radius: var(--nh3d-hud-radius);
   border: 1px solid rgba(255, 220, 140, 0.45);
   background: rgba(20, 16, 10, 0.78);
   font-size: 22px;
   pointer-events: auto;
   cursor: pointer;
 }
-.nh3d-hud-overview-button:hover { background: rgba(60, 46, 20, 0.9); }
+.nh3d-hud-overview-button:hover,
+.nh3d-hud-journal-button:hover { background: rgba(60, 46, 20, 0.9); }
 .nh3d-overview {
   width: min(1240px, 96vw);
   max-height: 92vh;
@@ -619,21 +704,6 @@
 .nh3d-note-request-title { font-weight: bold; }
 
 /* Polypiled: adventure log (5-a..d) */
-.nh3d-hud-journal-button {
-  position: absolute;
-  right: 14px;
-  top: calc(50% + 48px);
-  transform: translateY(-50%);
-  width: 40px;
-  height: 40px;
-  border-radius: 10px;
-  border: 1px solid rgba(255, 220, 140, 0.45);
-  background: rgba(20, 16, 10, 0.78);
-  font-size: 22px;
-  pointer-events: auto;
-  cursor: pointer;
-}
-.nh3d-hud-journal-button:hover { background: rgba(60, 46, 20, 0.9); }
 .nh3d-journal { width: min(980px, 96vw); }
 .nh3d-journal-tabs {
   display: flex;
@@ -722,19 +792,19 @@
 
 /* Polypiled: first-time hints (5-f) */
 .nh3d-hud-hint {
-  position: absolute;
-  left: 50%;
-  bottom: max(calc(var(--nh3d-safe-area-bottom, 0px) + 150px), calc(var(--nh3d-floor-panel-top-inset, 0px) + 46px));
-  transform: translateX(-50%);
+  /* In the bottom lane (PlusHud.tsx), above the stop reason. */
+  flex: none;
   display: flex;
   gap: 10px;
   align-items: flex-start;
-  max-width: min(640px, 92vw);
+  max-width: 100%;
+  box-sizing: border-box;
   padding: 10px 12px;
-  border-radius: 10px;
+  border-radius: var(--nh3d-hud-radius);
   border: 1px solid rgba(140, 200, 255, 0.55);
-  background: rgba(10, 22, 36, 0.9);
-  color: #e3f1ff;
+  background: var(--nh3d-hud-panel-bg);
+  color: var(--nh3d-hud-text);
+  font-size: calc(14px * var(--nh3d-hud-font-scale));
   /* Only the close button takes clicks; the map under the card stays usable. */
   pointer-events: none;
   animation: nh3d-hud-achievement-in 300ms ease-out;

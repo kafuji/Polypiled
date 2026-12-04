@@ -26,10 +26,12 @@ import "./hud.css";
 
 /**
  * Polypiled: the screen-space HUD layer. The centre feed (every message
- * once; important ones as banners), notices for new conditions, level title
- * cards, the low-HP pulse, the
- * level-up burst, the "skills can be advanced" button and the ring shown
- * while searching with `s` held.
+ * once; important ones as banners), level title cards and achievements in
+ * the top lane, the low-HP pulse, the level-up burst and the ring shown
+ * while searching with `s` held. The right column under the minimap holds
+ * the map and log buttons, the skill and altar buttons and condition
+ * notices; the bottom lane a first-time hint and why travel stopped. Each
+ * of those can be turned off in the options.
  */
 export interface PlusHudProps {
   readonly active: boolean;
@@ -46,6 +48,7 @@ export function PlusHud(props: PlusHudProps) {
 
 function PlusHudLayer(props: PlusHudProps) {
   const paused = useHudPause(props.hidden);
+  const options = props.clientOptions;
   const gameSerial = useHudStore((state) => state.gameSerial);
   // Each game (and each time the HUD comes back) starts with nothing left over.
   useEffect(() => {
@@ -58,28 +61,38 @@ function PlusHudLayer(props: PlusHudProps) {
   }, [gameSerial]);
   return (
     <div className={`nh3d-hud-layer${props.hidden ? " is-hidden" : ""}${paused ? " is-paused" : ""}`}>
-      {props.clientOptions.hudLowHpPulse ? <LowHpPulse stats={props.playerStats} /> : null}
+      {options.hudLowHpPulse ? <LowHpPulse stats={props.playerStats} /> : null}
       <LevelUpBurst level={props.playerStats.level} />
-      {props.clientOptions.hudLevelTitleCards ? <LevelTitleCard dungeon={props.playerStats.dungeon} /> : null}
-      <CenterFeed clientOptions={props.clientOptions} />
-      <ConditionNotices badges={props.playerStatusBadges} bannersShown={props.clientOptions.hudMessageBanners} />
-      <EnhanceNotice />
+      {options.hudLevelTitleCards ? <LevelTitleCard dungeon={props.playerStats.dungeon} /> : null}
+      <CenterFeed clientOptions={options} />
+      {options.hudConditionNotices ? (
+        <ConditionNotices badges={props.playerStatusBadges} bannersShown={options.hudMessageBanners} />
+      ) : null}
       <HeldSearchRing />
-      <AltarCheckButton />
-      <StopReasonNote />
       <AutopickupRulesSync />
       <AtlasOwnerSync name={props.playerStats.name} />
-      <DungeonOverviewButton />
       <DungeonOverview />
       <MapNoteRequestDialog />
       <JournalSync name={props.playerStats.name} />
-      <JournalButton />
       <JournalDialog />
-      <AchievementNotices />
+      <AchievementNotices shown={options.hudAchievementNotices} />
       <HudLaneView lane="top" live="polite" />
-      <HudLaneView lane="right" />
-      {props.clientOptions.hudFirstTimeHints ? <FirstTimeHints /> : null}
-      {props.clientOptions.hudImpactEffects ? <ImpactFeel maxHp={props.playerStats.maxHp} /> : null}
+      <div className="nh3d-hud-right-column">
+        {options.hudMapJournalButtons ? (
+          <div className="nh3d-hud-right-buttons">
+            <DungeonOverviewButton />
+            <JournalButton />
+          </div>
+        ) : null}
+        <EnhanceNotice shown={options.hudActionButtons} />
+        {options.hudActionButtons ? <AltarCheckButton /> : null}
+        <HudLaneView lane="right" />
+      </div>
+      <div className="nh3d-hud-bottom-lane">
+        {options.hudFirstTimeHints ? <FirstTimeHints /> : null}
+        {options.hudStopReason ? <StopReasonNote /> : null}
+      </div>
+      {options.hudImpactEffects ? <ImpactFeel maxHp={props.playerStats.maxHp} /> : null}
     </div>
   );
 }
@@ -255,7 +268,8 @@ function LevelUpBurst({ level }: { level: number }) {
 const enhanceReady = /\byou feel more confident in your\b/i;
 const enhanceDone = /\byou are now (?:more|most) skilled in\b|\byou are now (?:basic|skilled|expert|master|grand master)\b/i;
 
-function EnhanceNotice() {
+/** Remembers whether skills can be advanced even while the button is turned off. */
+function EnhanceNotice({ shown }: { readonly shown: boolean }) {
   const { locale } = useI18n();
   const controller = useGameStore((state) => state.engineController);
   const gameSerial = useHudStore((state) => state.gameSerial);
@@ -265,7 +279,7 @@ function EnhanceNotice() {
     if (enhanceReady.test(text)) setReady(true);
     else if (enhanceDone.test(text)) setReady(false);
   }), []);
-  if (!ready) return null;
+  if (!ready || !shown) return null;
   return (
     <button
       className="nh3d-hud-enhance"
