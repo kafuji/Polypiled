@@ -1767,6 +1767,9 @@ m_move(struct monst *mtmp, int after)
     }
     ptr = mtmp->data; /* mintrap() can change mtmp->data -dlc */
 
+    /* Polypiled: a pet leaves its meal when the hero is under attack */
+    if (mtmp->meating && pet_drops_meal(mtmp))
+        finish_meating(mtmp);
     if (mtmp->meating) {
         mtmp->meating--;
         if (mtmp->meating <= 0)

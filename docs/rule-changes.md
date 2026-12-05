@@ -624,12 +624,22 @@ The burst is handled by `container_burst()`, a new object timer
 ## Pet orders
 
 Chat with a pet the hero can see, and after its usual noise a menu of
-orders opens (`pet_orders()` in `dog.c`). The orders are kept in spare bits
-of `struct edog`, so the save layout is unchanged.
+orders opens (`pet_orders()` in `dog.c`). It has three groups: how the pet
+moves, how it fights, and other orders. The heading of each of the first
+two tells what the pet was last told ("Moving: following you", "Fighting:
+guarding you"). The orders are kept in spare bits of `struct edog`, so the
+save layout is unchanged.
 
+### Moving
+
+- **Do as you please** (the default). The pet moves about as in vanilla.
 - **Stay here.** The pet holds its square and still fights whatever comes
-  next to it. It is left behind when the hero changes level.
-- **Follow me.** The pet keeps close. When the hero changes level, it comes
+  next to it. It goes after nothing else, whatever its combat order. It is
+  left behind when the hero changes level.
+- **Follow me.** The pet heads straight for the hero and keeps to the
+  squares next to the hero, as if just whistled for. It stops for no food
+  or object on the way unless it is hungry, and goes after foes only within
+  two squares of the hero. When the hero changes level, it comes
   along from anywhere on the level, not only from beside the hero, if it
   finds the way:
   - dogs always
@@ -638,16 +648,39 @@ of `struct edog`, so the save layout is unchanged.
   - other pets 75% of the time
 
   Trapped or eating pets still stay behind.
-- **Do as you please.** The pet goes back to its usual behavior.
-- **Fetch things for me / Stop fetching things.** While fetching, the pet
-  picks things up and brings them to the hero as a well-trained pet does. It
-  counts as having an apport of at least 12.
-- **Attack anyone you like / Leave peaceful folk alone.** By default a pet
-  no longer attacks peaceful monsters (shopkeepers, watchmen, priests,
-  peaceful gnomes and the like), neither in melee nor with breath or spit.
-  In vanilla it bites them whenever it feels strong enough. This order lets
-  it attack them again, and the second one takes that back. Conflict still
-  sets a pet on everyone.
+
+### Fighting
+
+In vanilla a pet bites what happens to be next to it and otherwise ignores
+fights, even when the hero is being beaten next to it. Now it goes after
+foes by its orders (`pet_order_target()` in `dogmove.c`):
+
+- **Guard me** (the default). The pet goes for whatever attacked the hero
+  in the last 5 turns and for hostiles next to the hero, within 8 squares
+  of the hero. It takes on such a foe even at or above the level it would
+  otherwise balk at, unless it has lost half its hit points. It leaves a
+  meal it is eating when something next to the hero attacks ("The little
+  dog leaves its meal."). Monsters that attack the hero are remembered for
+  this outside the save (`note_hero_attacker()`, called from
+  `mattacku()`), so after a restore pets start with a clean slate.
+- **Go after enemies.** As on guard, and the pet also hunts down any
+  hostile it sees within 8 squares of the hero that it dares take on.
+- **Attack anyone you like.** As when told to go after enemies, and
+  peaceful monsters too (see below).
+
+On every order the pet still keeps away from what vanilla pets shun: other
+pets, a floating eye it can see, a gelatinous cube, a cockatrice, a foe
+whose passive attack would kill it, and peaceful quest guardians and
+leaders. Below a quarter of its hit points, when fleeing, confused, leashed
+or ridden, it goes after nothing. Conflict sets it on everyone as before.
+
+- **Peaceful monsters.** Unless told to attack anyone, a pet no longer
+  attacks peaceful monsters (shopkeepers, watchmen, priests, peaceful
+  gnomes and the like), neither in melee nor with breath or spit. In
+  vanilla it bites them whenever it feels strong enough. Told to attack
+  anyone, it does; told to guard the hero or go after enemies, it stops.
+  Conflict still sets a pet on everyone. A pet told to attack anyone in a
+  save from before the combat orders keeps that order.
   (`spares_peaceful()` in `dogmove.c`)
   - **The owner answers for it.** A pet that goes for a peaceful monster on
     this order does so at the hero's bidding ("The little dog goes for the
@@ -663,6 +696,12 @@ of `struct edog`, so the save layout is unchanged.
     `mondied()` in `mon.c`. A pet's attack, ranged ones included, lands
     within its turn, so the attack in progress is noted only while it is
     carried out. The victim is marked by a spare bit of `struct monst`.)
+
+### Other orders
+
+- **Fetch things for me / Stop fetching things.** While fetching, the pet
+  picks things up and brings them to the hero as a well-trained pet does. It
+  counts as having an apport of at least 12.
 - **Take this.** This is offered only for pets that have hands and are
   neither animals nor mindless. The hero hands over an item. The pet puts
   it on if it can wear it; otherwise it keeps it and may wield it on its

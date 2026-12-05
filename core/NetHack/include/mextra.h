@@ -195,6 +195,7 @@ struct edog {
     Bitfield(embrace, 2);     /* foocubus: EMBRACE_* stage under way */
     Bitfield(scorned, 1);     /* foocubus: the hero backed out */
     Bitfield(brawl, 1);       /* told it may attack peacefuls too */
+    Bitfield(fight, 1);       /* Polypiled: told to go after enemies */
 };
 
 #define EMBRACE_NONE 0
@@ -205,6 +206,16 @@ struct edog {
 #define PETCMD_FREE 0
 #define PETCMD_STAY 1
 #define PETCMD_FOLLOW 2
+
+/* Polypiled: a pet's combat orders.  Guarding the hero is the default
+   (no bit set); a pet told to attack anyone (brawl) also goes after
+   enemies.  Saves from before the orders keep a brawling pet brawling. */
+#define PETSTANCE_GUARD 0
+#define PETSTANCE_FIGHT 1
+#define PETSTANCE_RAMPAGE 2
+#define pet_stance(edog) \
+    ((edog)->brawl ? PETSTANCE_RAMPAGE \
+                   : (edog)->fight ? PETSTANCE_FIGHT : PETSTANCE_GUARD)
 
 /***
  **     extension tracking a player's remnant monster (ghost, mummy etc.)

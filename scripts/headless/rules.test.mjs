@@ -308,7 +308,57 @@ describe('rule changes', { concurrency: true }, () => {
     const orders = await game.act({ move: step });
     assert.equal(orders.prompt.kind, 'menu');
     assert.equal(orders.prompt.text, 'What do you tell the little dog?');
-    assert.deepEqual(orders.prompt.items.map(entry => entry.text), ['Stay here.', 'Follow me.', 'Do as you please.', 'Fetch things for me.', 'Attack anyone you like.']);
+    assert.deepEqual(orders.prompt.items.filter(entry => entry.isSelectable).map(entry => entry.text),
+      ['Stay here.', 'Follow me.', 'Do as you please.', 'Guard me.', 'Go after enemies.', 'Attack anyone you like.', 'Fetch things for me.']);
+    // The headings tell what the pet was last told: by default it moves as it pleases and guards the hero.
+    assert.deepEqual(orders.prompt.items.filter(entry => !entry.isSelectable).map(entry => entry.text),
+      ['Moving: as it pleases', 'Fighting: guarding you', 'Other orders']);
+  });
+
+  test('Pet orders: a pet guarding the hero takes on a bigger foe that attacks the hero (vanilla: it balks at foes of its level or more)', async t => {
+    const { game } = await debugGame(t);
+    await slowDigestion(game);
+    // A fresh coyote (level 1) would balk at a brown pudding (level 5); its bite only rots leather.
+    // From the middle of the small first room, both turn up inside it, not in its door.
+    await game.teleport(38, 3);
+    await game.createMonster('tame coyote');
+    await game.createMonster('brown pudding');
+    const said = [];
+    const fought = () => said.some(text => /(little dog|coyote) (bites|misses) the brown pudding/.test(text));
+    for (let i = 0; i < 150 && !fought(); i++) {
+      let result = await game.act({ keys: ['m', 's'] });
+      said.push(...texts(result));
+      while (result.prompt.kind !== 'command') said.push(...texts(result = await game.act({ dismiss: true })));
+    }
+    assert.ok(fought(), 'a pet went for the pudding attacking the hero: ' + said.slice(-12).join(' / '));
+  });
+
+  test('Pet orders: a pet told to follow stays next to the hero (vanilla: it wanders off around the room)', async t => {
+    const { game } = await debugGame(t);
+    await slowDigestion(game);
+    await orderPet(game, /little dog/, /Follow me/);
+    let beside = 0;
+    for (let i = 0; i < 40; i++) {
+      await game.act({ keys: ['m', 's'] });
+      const { hero, monsters } = await game.observe({ map: false });
+      const dog = monsters.find(monster => monster.pet);
+      if (dog && Math.max(Math.abs(dog.x - hero.x), Math.abs(dog.y - hero.y)) <= 1) beside++;
+    }
+    assert.ok(beside >= 36, `the dog was next to the hero on ${beside} of 40 turns`);
+  });
+
+  test('Pet orders: a pet told to go after enemies hunts down a hostile it sees', async t => {
+    const { game } = await debugGame(t);
+    await slowDigestion(game);
+    const said = texts(await orderPet(game, /little dog/, /Go after enemies/));
+    assert.ok(said.includes('The little dog looks eager for a fight.'), said.join(' / '));
+    await game.createMonster('newt');
+    const alive = async () => (await game.reveal()).monsters.some(monster => /newt/.test(monster.name ?? ''));
+    for (let i = 0; i < 60 && await alive(); i++) {
+      const result = await game.act({ keys: ['m', 's'] });
+      if (result.prompt.kind !== 'command') await game.act({ dismiss: true });
+    }
+    assert.ok(!(await alive()), 'the dog hunted the newt down');
   });
 
   test("Pet orders: a pet leaves peaceful monsters alone until told it may attack them, on the hero's account (vanilla: it bites them)", async t => {
@@ -359,7 +409,8 @@ describe('rule changes', { concurrency: true }, () => {
       const orc = monsters.find(monster => !monster.pet && /orc/.test(monster.name ?? ''));
       const step = orc && steps[`${orc.x - hero.x},${orc.y - hero.y}`];
       if (!orc) result = await game.createMonster('hill orc');
-      else result = await game.act(step ? { move: step } : { keys: ['s'] });
+      // Strike only now and then, so the orc gets its blows in too.
+      else result = await game.act(step && i % 3 === 0 ? { move: step } : { keys: step ? ['m', 's'] : ['s'] });
       lines.push(...result.messages);
       while (result.prompt.kind !== 'command' && result.prompt.kind !== 'game_over') {
         result = await game.act({ dismiss: true });
