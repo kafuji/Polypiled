@@ -318,16 +318,17 @@ describe('rule changes', { concurrency: true }, () => {
   test('Pet orders: a pet guarding the hero takes on a bigger foe that attacks the hero (vanilla: it balks at foes of its level or more)', async t => {
     const { game } = await debugGame(t);
     await slowDigestion(game);
-    // A brown pudding is level 5, too big for a little dog to take on by itself; its bite only rots leather.
+    // A fresh coyote (level 1) would balk at a brown pudding (level 5); its bite only rots leather.
+    await game.createMonster('tame coyote');
     await game.createMonster('brown pudding');
     const said = [];
-    const fought = () => said.some(text => /little dog (bites|misses) the brown pudding/.test(text));
+    const fought = () => said.some(text => /(little dog|coyote) (bites|misses) the brown pudding/.test(text));
     for (let i = 0; i < 150 && !fought(); i++) {
       let result = await game.act({ keys: ['m', 's'] });
       said.push(...texts(result));
       while (result.prompt.kind !== 'command') said.push(...texts(result = await game.act({ dismiss: true })));
     }
-    assert.ok(fought(), 'the dog went for the pudding attacking the hero: ' + said.slice(-12).join(' / '));
+    assert.ok(fought(), 'a pet went for the pudding attacking the hero: ' + said.slice(-12).join(' / '));
   });
 
   test('Pet orders: a pet told to follow stays next to the hero (vanilla: it wanders off around the room)', async t => {
@@ -406,7 +407,8 @@ describe('rule changes', { concurrency: true }, () => {
       const orc = monsters.find(monster => !monster.pet && /orc/.test(monster.name ?? ''));
       const step = orc && steps[`${orc.x - hero.x},${orc.y - hero.y}`];
       if (!orc) result = await game.createMonster('hill orc');
-      else result = await game.act(step ? { move: step } : { keys: ['s'] });
+      // Strike only now and then, so the orc gets its blows in too.
+      else result = await game.act(step && i % 3 === 0 ? { move: step } : { keys: step ? ['m', 's'] : ['s'] });
       lines.push(...result.messages);
       while (result.prompt.kind !== 'command' && result.prompt.kind !== 'game_over') {
         result = await game.act({ dismiss: true });

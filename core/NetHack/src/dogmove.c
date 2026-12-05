@@ -910,30 +910,21 @@ pet_order_target(struct monst *mtmp, struct edog *edog)
     return best;
 }
 
-/* Polypiled: a pet guarding the hero leaves its meal when something next
-   to the hero is attacking */
+/* Polypiled: a pet leaves its meal to go for something close by that is
+   attacking the hero at its side, if its orders send it after that */
 boolean
 pet_drops_meal(struct monst *mtmp)
 {
     struct monst *m;
-    struct edog *edog;
 
-    if (!mtmp->mtame || !has_edog(mtmp) || mtmp == u.usteed)
+    if (!mtmp->mtame || !has_edog(mtmp) || mtmp == u.usteed
+        || !(m = pet_order_target(mtmp, EDOG(mtmp)))
+        || !attacked_hero_lately(m) || !monnear(m, u.ux, u.uy)
+        || dist2(mtmp->mx, mtmp->my, m->mx, m->my) > 8)
         return FALSE;
-    edog = EDOG(mtmp);
-    if (edog->petcmd == PETCMD_STAY || Conflict
-        || mtmp->mhp * 4 < mtmp->mhpmax)
-        return FALSE;
-    for (m = fmon; m; m = m->nmon)
-        if (!DEADMONSTER(m) && !m->mtame && attacked_hero_lately(m)
-            && monnear(m, u.ux, u.uy)
-            && dist2(mtmp->mx, mtmp->my, m->mx, m->my) <= 8) {
-            if (canspotmon(mtmp))
-                pline_mon(mtmp, "%s leaves %s meal.", Monnam(mtmp),
-                          mhis(mtmp));
-            return TRUE;
-        }
-    return FALSE;
+    if (canspotmon(mtmp))
+        pline_mon(mtmp, "%s leaves %s meal.", Monnam(mtmp), mhis(mtmp));
+    return TRUE;
 }
 
 /* Polypiled: a pet that the hero told it may attack anyone goes for a
