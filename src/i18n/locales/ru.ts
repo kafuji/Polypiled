@@ -579,7 +579,7 @@ export const ru = {
       run: "Выполнить",
       stop: "Не надо",
       turns: (n: number) => `около ${n} ходов`,
-      countLabel: "Сколько?",
+      countPending: (n: number) => `Количество ${n}: следующее перемещение возьмёт ${n}`,
       ok: "OK",
       setsLabel: "Комплекты",
       setDefaultName: (n: number) => `Комплект ${n}`,

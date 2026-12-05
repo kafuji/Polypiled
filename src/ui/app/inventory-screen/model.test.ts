@@ -16,6 +16,9 @@ import {
   planPickup,
   groupByClass,
   sortByClass,
+  appendCountDigit,
+  partOfStack,
+  pendingCountValue,
 } from "./model";
 
 function object(letter: string, overrides: Partial<InventoryObject> = {}): InventoryObject {
@@ -258,5 +261,22 @@ describe("floor, containers and turn estimates", () => {
     expect(putInRefusal(holding, sack)).toBe("explodes");
     expect(putInRefusal(holding, unknownBag)).toBeNull();
     expect(putInRefusal(unknownBag, wand)).toBeNull();
+  });
+});
+
+describe("typed count", () => {
+  it("builds digits like the game's menus", () => {
+    expect(appendCountDigit("", "0")).toBe("");
+    expect(appendCountDigit("", "1")).toBe("1");
+    expect(appendCountDigit("1", "0")).toBe("10");
+    expect(appendCountDigit("999999", "9")).toBe("999999");
+    expect(pendingCountValue("")).toBeNull();
+    expect(pendingCountValue("12")).toBe(12);
+  });
+  it("moves part of a stack only below its size", () => {
+    expect(partOfStack(null, { quantity: 5 })).toBeUndefined();
+    expect(partOfStack(3, { quantity: 5 })).toBe(3);
+    expect(partOfStack(5, { quantity: 5 })).toBeUndefined();
+    expect(partOfStack(9, { quantity: 1 })).toBeUndefined();
   });
 });
