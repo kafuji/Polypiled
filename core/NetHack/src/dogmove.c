@@ -13,12 +13,17 @@
 
 staticfn void dog_starve(struct monst *);
 staticfn boolean dog_hunger(struct monst *, struct edog *);
-staticfn int dog_invent(struct monst *, struct edog *, int);
-staticfn int dog_goal(struct monst *, struct edog *, int, int, int);
+staticfn int dog_invent(struct monst *, struct edog *, int, boolean);
+staticfn int dog_goal(struct monst *, struct edog *, struct monst *, int,
+                      int, int);
 staticfn struct monst *find_targ(struct monst *, int, int, int);
 staticfn int find_friends(struct monst *, struct monst *, int);
 staticfn struct monst *best_target(struct monst *, boolean);
 staticfn boolean spares_peaceful(struct monst *, struct monst *);
+staticfn boolean attacked_hero_lately(struct monst *);
+staticfn int pet_balk(struct monst *);
+staticfn boolean pet_shuns(struct monst *, struct monst *);
+staticfn struct monst *pet_order_target(struct monst *, struct edog *);
 staticfn boolean ordered_attack(struct monst *, struct monst *);
 staticfn long score_targ(struct monst *, struct monst *);
 staticfn boolean can_reach_location(struct monst *, coordxy, coordxy, coordxy,
@@ -405,7 +410,8 @@ dog_hunger(struct monst *mtmp, struct edog *edog)
     ((edog)->fetch ? max((edog)->apport, 12) : (edog)->apport)
 
 staticfn int
-dog_invent(struct monst *mtmp, struct edog *edog, int udist)
+dog_invent(struct monst *mtmp, struct edog *edog, int udist,
+           boolean busy)
 {
     coordxy omx, omy;
     int carryamt = 0;
@@ -431,7 +437,9 @@ dog_invent(struct monst *mtmp, struct edog *edog, int udist)
                 edog->dropdist = udist; /* hpscdi!jon */
                 edog->droptime = svm.moves;
             }
-    } else {
+    } else if (!busy || edog->hungrytime <= svm.moves) {
+        /* Polypiled: a pet following close or going after a foe stops
+           for nothing on the floor unless it is hungry */
         if ((obj = svl.level.objects[omx][omy]) != 0
             && !strchr(nofetch, obj->oclass)
 #ifdef MAIL_STRUCTURES
@@ -504,6 +512,7 @@ staticfn int
 dog_goal(
     struct monst *mtmp,
     struct edog *edog,
+    struct monst *targ, /* Polypiled: what its orders send it after */
     int after, int udist, int whappr)
 {
     coordxy omx, omy;
@@ -544,8 +553,11 @@ dog_goal(
         if ((max_y = omy + SQSRCHRADIUS) >= ROWNO)
             max_y = ROWNO - 1;
 
-        /* nearby food is the first choice, then other objects */
-        for (obj = fobj; obj; obj = obj->nobj) {
+        /* nearby food is the first choice, then other objects;
+           Polypiled: not for a pet told to follow, unless it is hungry */
+        for (obj = (edog->petcmd != PETCMD_FOLLOW
+                    || edog->hungrytime <= svm.moves) ? fobj : 0;
+             obj; obj = obj->nobj) {
             nx = obj->ox;
             ny = obj->oy;
             if (nx >= min_x && nx <= max_x && ny >= min_y && ny <= max_y) {
@@ -584,9 +596,16 @@ dog_goal(
 #undef SQSRCHRADIUS
     }
 
+    /* Polypiled: a foe its orders send it after comes before all else */
+    if (targ) {
+        gg.gx = targ->mx;
+        gg.gy = targ->my;
+        gg.gtyp = UNDEF;
+        appr = 1;
     /* follow player if appropriate */
-    if (gg.gtyp == UNDEF || (gg.gtyp != DOGFOOD && gg.gtyp != APPORT
-                          && svm.moves < edog->hungrytime)) {
+    } else if (gg.gtyp == UNDEF
+               || (gg.gtyp != DOGFOOD && gg.gtyp != APPORT
+                   && svm.moves < edog->hungrytime)) {
         gg.gx = u.ux;
         gg.gy = u.uy;
         if (after && udist <= 4 && u_at(gg.gx, gg.gy))
@@ -766,6 +785,155 @@ spares_peaceful(struct monst *mtmp, struct monst *mtarg)
 {
     return (boolean) (has_edog(mtmp) && !EDOG(mtmp)->brawl
                       && mtarg->mpeaceful && !mtarg->mtame && !Conflict);
+}
+
+/* Polypiled: who attacked the hero lately, for pets guarding the hero.
+   Not saved: after a restore the pets start with a clean slate. */
+#define HERO_ATTACKERS 8
+#define GUARD_MEMORY 5 /* turns an attack on the hero is remembered */
+static struct {
+    unsigned mid;
+    long when;
+} hero_attackers[HERO_ATTACKERS];
+
+/* mtmp is attacking the hero (mattacku()) */
+void
+note_hero_attacker(struct monst *mtmp)
+{
+    int i, slot = 0;
+
+    for (i = 0; i < HERO_ATTACKERS; i++) {
+        if (hero_attackers[i].mid == mtmp->m_id) {
+            slot = i;
+            break;
+        }
+        if (hero_attackers[i].when < hero_attackers[slot].when)
+            slot = i;
+    }
+    hero_attackers[slot].mid = mtmp->m_id;
+    hero_attackers[slot].when = svm.moves;
+}
+
+staticfn boolean
+attacked_hero_lately(struct monst *mtmp)
+{
+    int i;
+
+    for (i = 0; i < HERO_ATTACKERS; i++)
+        if (hero_attackers[i].mid == mtmp->m_id
+            && svm.moves - hero_attackers[i].when <= GUARD_MEMORY)
+            return TRUE;
+    return FALSE;
+}
+
+/* the lowest level of foe a pet balks at, by its fraction of max HP;
+   see the attack in dog_move() */
+staticfn int
+pet_balk(struct monst *mtmp)
+{
+    return mtmp->m_lev + ((5 * mtmp->mhp) / mtmp->mhpmax) - 2;
+}
+
+/* Polypiled: what a pet won't go after on any orders, as in the attack in
+   dog_move(): other pets, foes whose passive attack would kill it, a
+   floating eye it can see, a gelatinous cube, a cockatrice, peaceful
+   monsters it hasn't been told it may attack */
+staticfn boolean
+pet_shuns(struct monst *mtmp, struct monst *mtarg)
+{
+    return (boolean) ((mtarg->mtame && !Conflict)
+                      || max_passive_dmg(mtarg, mtmp) >= mtmp->mhp
+                      || (mtarg->data == &mons[PM_FLOATING_EYE]
+                          && mtmp->mcansee && haseyes(mtmp->data)
+                          && mtarg->mcansee
+                          && (!mtarg->minvis || perceives(mtmp->data))
+                          && !mon_reflects(mtmp, (char *) NULL))
+                      || mtarg->data == &mons[PM_GELATINOUS_CUBE]
+                      || (touch_petrifies(mtarg->data) && !resists_ston(mtmp))
+                      || ((mtarg->data->msound == MS_GUARDIAN
+                           || mtarg->data->msound == MS_LEADER)
+                          && mtarg->mpeaceful && !Conflict)
+                      || spares_peaceful(mtmp, mtarg));
+}
+
+/* Polypiled: the monster a pet's orders (#chat) send it after, or null.
+   Guarding the hero (the default), it goes for whoever attacked the hero
+   lately and for hostiles next to the hero; told to fight, also for any
+   hostile it sees that it dares take on; told to attack anyone, for
+   peaceful ones as well.  It stays within reach of the hero, close by when
+   told to follow, and a pet told to stay goes after nothing (it still
+   fights what comes next to it). */
+staticfn struct monst *
+pet_order_target(struct monst *mtmp, struct edog *edog)
+{
+    struct monst *m, *best = (struct monst *) 0;
+    int stance = pet_stance(edog), reach, d, bestd = 0;
+    boolean guard;
+
+    if (edog->petcmd == PETCMD_STAY || Conflict || mtmp->mflee
+        || mtmp->mconf || mtmp->mleashed || mtmp == u.usteed
+        || mtmp->mhp * 4 < mtmp->mhpmax)
+        return (struct monst *) 0;
+    /* how far from the hero the foe may be (squared) */
+    reach = (edog->petcmd == PETCMD_FOLLOW) ? 8 : 64;
+    for (m = fmon; m; m = m->nmon) {
+        if (DEADMONSTER(m) || m == mtmp || m->mtame
+            || distu(m->mx, m->my) > reach)
+            continue;
+        guard = attacked_hero_lately(m)
+                || (!m->mpeaceful && monnear(m, u.ux, u.uy));
+        /* a foe at the hero's side it finds by the noise; others it must
+           see */
+        if (!monnear(m, u.ux, u.uy)
+            && (!m_cansee(mtmp, m->mx, m->my)
+                || (m->minvis && !perceives(mtmp->data))))
+            continue;
+        if (!guard) {
+            if (stance == PETSTANCE_GUARD
+                || (m->mpeaceful && stance != PETSTANCE_RAMPAGE)
+                || (int) m->m_lev >= pet_balk(mtmp))
+                continue;
+        } else if ((int) m->m_lev >= pet_balk(mtmp)
+                   && mtmp->mhp * 2 < mtmp->mhpmax) {
+            /* defending the hero it takes on bigger foes, unless hurt */
+            continue;
+        }
+        if (pet_shuns(mtmp, m)
+            || !can_reach_location(mtmp, mtmp->mx, mtmp->my, m->mx, m->my))
+            continue;
+        d = dist2(mtmp->mx, mtmp->my, m->mx, m->my);
+        if (guard)
+            d -= COLNO * COLNO; /* the hero's attackers come first */
+        if (!best || d < bestd)
+            best = m, bestd = d;
+    }
+    return best;
+}
+
+/* Polypiled: a pet guarding the hero leaves its meal when something next
+   to the hero is attacking */
+boolean
+pet_drops_meal(struct monst *mtmp)
+{
+    struct monst *m;
+    struct edog *edog;
+
+    if (!mtmp->mtame || !has_edog(mtmp) || mtmp == u.usteed)
+        return FALSE;
+    edog = EDOG(mtmp);
+    if (edog->petcmd == PETCMD_STAY || Conflict
+        || mtmp->mhp * 4 < mtmp->mhpmax)
+        return FALSE;
+    for (m = fmon; m; m = m->nmon)
+        if (!DEADMONSTER(m) && !m->mtame && attacked_hero_lately(m)
+            && monnear(m, u.ux, u.uy)
+            && dist2(mtmp->mx, mtmp->my, m->mx, m->my) <= 8) {
+            if (canspotmon(mtmp))
+                pline_mon(mtmp, "%s leaves %s meal.", Monnam(mtmp),
+                          mhis(mtmp));
+            return TRUE;
+        }
+    return FALSE;
 }
 
 /* Polypiled: a pet that the hero told it may attack anyone goes for a
@@ -1053,6 +1221,7 @@ dog_move(
 {
     int omx, omy; /* original mtmp position */
     int appr, whappr, udist, quirk;
+    struct monst *targ = (struct monst *) 0;
     int i, j, k;
     struct edog *edog = (mtmp->mtame && has_edog(mtmp)) ? EDOG(mtmp) : 0;
     struct obj *obj = (struct obj *) 0;
@@ -1107,17 +1276,22 @@ dog_move(
     cursemsg[0] = FALSE; /* lint suppression */
 
     if (edog) {
-        j = dog_invent(mtmp, edog, udist);
+        /* Polypiled: what its orders send it after, if anything */
+        targ = pet_order_target(mtmp, edog);
+        j = dog_invent(mtmp, edog, udist,
+                       (boolean) (targ || edog->petcmd == PETCMD_FOLLOW));
         if (j == 2 || mon_offmap(mtmp))
             return DEADMONSTER(mtmp) ? MMOVE_DIED : MMOVE_DONE;
         else if (j == 1)
             goto newdogpos; /* eating something */
 
-        whappr = (svm.moves - edog->whistletime < 5);
+        /* Polypiled: told to follow, it comes as if whistled for */
+        whappr = (svm.moves - edog->whistletime < 5
+                  || edog->petcmd == PETCMD_FOLLOW);
     } else
         whappr = 0;
 
-    appr = dog_goal(mtmp, edog, after, udist, whappr);
+    appr = dog_goal(mtmp, edog, targ, after, udist, whappr);
     if (appr == -2)
         return MMOVE_NOTHING;
 
@@ -1194,9 +1368,13 @@ dog_move(
              * the pet will balk at attacking rather than the highest level
              * they are willing to attack; note the >= used when comparing it.
              */
-            int balk = mtmp->m_lev + ((5 * mtmp->mhp) / mtmp->mhpmax) - 2;
+            int balk = pet_balk(mtmp);
 
-            if ((int) mtmp2->m_lev >= balk
+            /* Polypiled: a pet takes on a bigger foe that is attacking the
+               hero, unless it is hurt itself */
+            if (((int) mtmp2->m_lev >= balk
+                 && !(attacked_hero_lately(mtmp2)
+                      && mtmp->mhp * 2 >= mtmp->mhpmax))
                 || (mtmp2->mtame && mtmp->mtame && !Conflict)
                 || (max_passive_dmg(mtmp2, mtmp) >= mtmp->mhp)
                 || ((mtmp->mhp * 4 < mtmp->mhpmax
@@ -1304,6 +1482,10 @@ dog_move(
                 if (obj->cursed) {
                     cursemsg[i] = TRUE;
                 } else if (can_reach_food
+                           /* Polypiled: not on its way to a foe or the
+                              hero, unless hungry */
+                           && ((!targ && edog->petcmd != PETCMD_FOLLOW)
+                               || edog->hungrytime <= svm.moves)
                            && (otyp = dogfood(mtmp, obj)) < MANFOOD
                            && (otyp < ACCFOOD
                                || edog->hungrytime <= svm.moves)) {

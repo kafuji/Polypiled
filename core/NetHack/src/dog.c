@@ -1547,6 +1547,12 @@ pet_orders(struct monst *mtmp)
 
     win = create_nhwindow(NHW_MENU);
     start_menu(win, MENU_BEHAVE_STANDARD);
+    /* how it moves; the heading tells what it was last told */
+    add_menu_heading(win, (edog->petcmd == PETCMD_STAY)
+                              ? "Moving: staying put"
+                              : (edog->petcmd == PETCMD_FOLLOW)
+                                    ? "Moving: following you"
+                                    : "Moving: as it pleases");
     any = cg.zeroany;
     any.a_int = 1;
     add_menu(win, &nul_glyphinfo, &any, 's', 0, ATR_NONE, NO_COLOR,
@@ -1557,14 +1563,25 @@ pet_orders(struct monst *mtmp)
     any.a_int = 3;
     add_menu(win, &nul_glyphinfo, &any, 'p', 0, ATR_NONE, NO_COLOR,
              "Do as you please.", MENU_ITEMFLAGS_NONE);
+    /* how it fights */
+    add_menu_heading(win, (pet_stance(edog) == PETSTANCE_RAMPAGE)
+                              ? "Fighting: attacking anyone"
+                              : (pet_stance(edog) == PETSTANCE_FIGHT)
+                                    ? "Fighting: going after enemies"
+                                    : "Fighting: guarding you");
+    any.a_int = 7;
+    add_menu(win, &nul_glyphinfo, &any, 'd', 0, ATR_NONE, NO_COLOR,
+             "Guard me.", MENU_ITEMFLAGS_NONE);
+    any.a_int = 8;
+    add_menu(win, &nul_glyphinfo, &any, 'k', 0, ATR_NONE, NO_COLOR,
+             "Go after enemies.", MENU_ITEMFLAGS_NONE);
+    any.a_int = 6;
+    add_menu(win, &nul_glyphinfo, &any, 'a', 0, ATR_NONE, NO_COLOR,
+             "Attack anyone you like.", MENU_ITEMFLAGS_NONE);
+    add_menu_heading(win, "Other orders");
     any.a_int = 4;
     add_menu(win, &nul_glyphinfo, &any, 'g', 0, ATR_NONE, NO_COLOR,
              edog->fetch ? "Stop fetching things." : "Fetch things for me.",
-             MENU_ITEMFLAGS_NONE);
-    any.a_int = 6;
-    add_menu(win, &nul_glyphinfo, &any, 'a', 0, ATR_NONE, NO_COLOR,
-             edog->brawl ? "Leave peaceful folk alone."
-                         : "Attack anyone you like.",
              MENU_ITEMFLAGS_NONE);
     if (pet_takes_items(mtmp)) {
         any.a_int = 5;
@@ -1604,11 +1621,16 @@ pet_orders(struct monst *mtmp)
         pet_take_item(mtmp);
         break;
     case 6:
-        edog->brawl = !edog->brawl;
-        if (edog->brawl)
-            pline("%s looks eager for a fight.", Monnam(mtmp));
-        else
-            pline("%s settles down.", Monnam(mtmp));
+        edog->brawl = 1, edog->fight = 0;
+        pline("%s looks ready to attack anyone.", Monnam(mtmp));
+        break;
+    case 7:
+        edog->brawl = 0, edog->fight = 0;
+        pline("%s stays on guard by your side.", Monnam(mtmp));
+        break;
+    case 8:
+        edog->brawl = 0, edog->fight = 1;
+        pline("%s looks eager for a fight.", Monnam(mtmp));
         break;
     }
     return 1;

@@ -153,3 +153,6 @@ One line each, grouped by theme; `rule-changes.md` has the details.
 - Pets leave shopkeepers, watchmen and other peaceful monsters alone unless
   ordered through #chat to attack anyone; then the hero answers for the
   attack and any kill as if the hero had done it.
+- Pet combat orders through #chat: guard the hero (the default: go for
+  whoever attacks the hero, leaving a meal for it), go after enemies, or
+  attack anyone; told to follow, a pet keeps to the hero's side.

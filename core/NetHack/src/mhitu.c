@@ -517,6 +517,9 @@ mattacku(struct monst *mtmp)
         return 1;
     if (Underwater && !is_swimmer(mtmp->data))
         return 0;
+    /* Polypiled: pets on guard go after whoever attacks the hero */
+    if (!mtmp->mtame)
+        note_hero_attacker(mtmp);
 
     /* If swallowed, can only be affected by u.ustuck */
     if (u.uswallow) {
