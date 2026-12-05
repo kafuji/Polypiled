@@ -319,6 +319,8 @@ describe('rule changes', { concurrency: true }, () => {
     const { game } = await debugGame(t);
     await slowDigestion(game);
     // A fresh coyote (level 1) would balk at a brown pudding (level 5); its bite only rots leather.
+    // From the middle of the small first room, both turn up inside it, not in its door.
+    await game.teleport(38, 3);
     await game.createMonster('tame coyote');
     await game.createMonster('brown pudding');
     const said = [];
