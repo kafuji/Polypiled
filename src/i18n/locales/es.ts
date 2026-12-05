@@ -564,7 +564,7 @@ export const esOverrides = {
         run: "Adelante",
         stop: "No",
         turns: (n: number) => `unos ${n} turnos`,
-        countLabel: "¿Cuántos?",
+        countPending: (n: number) => `Cantidad ${n}: el siguiente movimiento toma ${n}`,
         ok: "OK",
         setsLabel: "Conjuntos de equipo",
         setDefaultName: (n: number) => `Conjunto ${n}`,

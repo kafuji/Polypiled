@@ -493,3 +493,25 @@ export function isContainerLike(object: InventoryObject): boolean {
 export function findContainer(state: InventoryState, id: number): InventoryObject | null {
   return [...state.objects, ...state.floor].find((object) => object.id === id && object.container) ?? null;
 }
+
+/** The most digits a typed count keeps, as in the game's own menus. */
+const COUNT_DIGITS_MAX = 6;
+
+/** A typed count with one more digit (leading zeros dropped). */
+export function appendCountDigit(input: string, digit: string): string {
+  return `${input}${digit}`.replace(/^0+/, "").slice(0, COUNT_DIGITS_MAX);
+}
+
+/** The count typed so far, or null when nothing (or only zeros) was typed. */
+export function pendingCountValue(input: string): number | null {
+  const count = Number.parseInt(input, 10);
+  return Number.isFinite(count) && count > 0 ? count : null;
+}
+
+/**
+ * How many of a stack a typed count moves: undefined for the whole stack
+ * (no count, a single thing, or a count of the stack or more).
+ */
+export function partOfStack(count: number | null, object: Pick<InventoryObject, "quantity">): number | undefined {
+  return count !== null && count < object.quantity ? count : undefined;
+}

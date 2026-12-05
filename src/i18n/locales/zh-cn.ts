@@ -360,7 +360,7 @@ export const zhCnOverrides = {
       run: "执行",
       stop: "不了",
       turns: (n: number) => `约 ${n} 回合`,
-      countLabel: "多少？",
+      countPending: (n: number) => `数量 ${n}：下次移动只取 ${n} 个`,
       ok: "确定",
       setsLabel: "装备组合",
       setDefaultName: (n: number) => `组合 ${n}`,

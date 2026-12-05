@@ -14,6 +14,7 @@ import {
   type DropPlan,
   type EquipmentSlotId,
   ObjectClass,
+  appendCountDigit,
   categoryOf,
   equipmentSlotLayout,
   estimateTurns,
@@ -25,6 +26,8 @@ import {
   objectInSlot,
   objectsByLetter,
   groupByClass,
+  partOfStack,
+  pendingCountValue,
   planContainer,
   planDrop,
   sortByClass,
@@ -314,7 +317,6 @@ interface PressState {
   startX: number;
   startY: number;
   dragging: boolean;
-  shift: boolean;
   longPressTimer: number | null;
 }
 
@@ -322,12 +324,6 @@ interface MenuState {
   object: InventoryObject;
   x: number;
   y: number;
-}
-
-interface CountPrompt {
-  object: InventoryObject;
-  /** What to do with the chosen count. */
-  run: (count: number) => void;
 }
 
 const emptySets: (EquipmentSet | null)[] = Array.from({ length: EQUIPMENT_SET_COUNT }, () => null);
@@ -486,8 +482,24 @@ export function InventoryScreenView({
   };
   const [menu, setMenu] = useState<MenuState | null>(null);
   const [staging, setStaging] = useState<ContainerStaging | null>(null);
-  const [countPrompt, setCountPrompt] = useState<CountPrompt | null>(null);
-  const [countValue, setCountValue] = useState("1");
+  /**
+   * The count typed before a move, as in the game's own menus: digits
+   * build it, Backspace takes one off, and the next move of a stack uses
+   * it (part of the stack) and clears it.
+   */
+  const [countInput, setCountInput] = useState("");
+  const countRef = useRef("");
+  const changeCount = (next: string) => {
+    countRef.current = next;
+    setCountInput(next);
+  };
+  /** The typed count, cleared: null when none was typed. */
+  const takeCount = useCallback((): number | null => {
+    const count = pendingCountValue(countRef.current);
+    countRef.current = "";
+    setCountInput("");
+    return count;
+  }, []);
   /** The equipment set menu (right click, long press, the pad's search). */
   const [setsMenu, setSetsMenu] = useState<{ index: number; x: number; y: number; naming?: string } | null>(null);
   const [procedureNotice, setProcedureNotice] = useState<InventoryProcedureState | null>(null);
@@ -608,7 +620,8 @@ export function InventoryScreenView({
   );
 
   const apply = useCallback(
-    (source: DragSource, target: DropTarget, shift: boolean) => {
+    (source: DragSource, target: DropTarget) => {
+      const count = takeCount();
       const result = resolveDrop(inventory, source, target, openContainer);
       setNotice(null);
       if (result.kind === "notice") {
@@ -616,15 +629,10 @@ export function InventoryScreenView({
         return;
       }
       if (result.kind === "stage") {
-        // with Shift, part of a stack: how many to move
+        // with a typed count, part of a stack: how many to move
         const object = source.object;
         const marking = (result.in !== undefined && source.kind === "pack") || (result.out !== undefined && source.kind === "content");
-        if (shift && marking && object.quantity > 1) {
-          setCountValue(String(staging?.counts?.[object.id] ?? object.quantity));
-          setCountPrompt({ object, run: (count) => stage({ ...result, count: count < object.quantity ? count : undefined }) });
-          return;
-        }
-        stage(result);
+        stage(marking ? { ...result, count: partOfStack(count, object) } : result);
         return;
       }
       if (result.kind !== "plan") return;
@@ -633,17 +641,14 @@ export function InventoryScreenView({
         return;
       }
       const object = source.object;
-      if (shift && object.quantity > 1 && (source.kind === "floor" || (source.kind === "pack" && target.kind === "floor"))) {
-        setCountValue(String(object.quantity));
-        setCountPrompt({
-          object,
-          run: (count) => runPlan(controller, source.kind === "floor" ? planPickup([object], count) : planDrop(object, count), strings.planEquip),
-        });
+      const part = partOfStack(count, object);
+      if (part !== undefined && (source.kind === "floor" || (source.kind === "pack" && target.kind === "floor"))) {
+        runPlan(controller, source.kind === "floor" ? planPickup([object], part) : planDrop(object, part), strings.planEquip);
         return;
       }
       runPlan(controller, result.plan, result.label);
     },
-    [controller, inventory, openContainer, stage, staging, strings],
+    [controller, inventory, openContainer, stage, strings, takeCount],
   );
 
   // pointer: drag to move, tap to pick up and place, long press for the menu
@@ -657,7 +662,6 @@ export function InventoryScreenView({
       setHeld(null);
       setDragSource(press.source);
     }
-    press.shift = event.shiftKey;
     setGhost({ x: event.clientX, y: event.clientY });
     setHoverTarget(parseDropTarget(document.elementFromPoint(event.clientX, event.clientY)));
   }, []);
@@ -680,7 +684,7 @@ export function InventoryScreenView({
         suppressClickRef.current = true;
         const target = parseDropTarget(document.elementFromPoint(event.clientX, event.clientY));
         const object = findObject(press.source.object.id);
-        if (target && object) apply({ ...press.source, object }, target, press.shift || event.shiftKey);
+        if (target && object) apply({ ...press.source, object }, target);
       }
       endPress();
     },
@@ -704,7 +708,6 @@ export function InventoryScreenView({
       startX: event.clientX,
       startY: event.clientY,
       dragging: false,
-      shift: event.shiftKey,
       longPressTimer: null,
     };
     if (event.pointerType !== "mouse") {
@@ -740,7 +743,7 @@ export function InventoryScreenView({
         setHeld(null);
         return;
       }
-      apply({ ...held, object: heldObject }, target, false);
+      apply({ ...held, object: heldObject }, target);
       setHeld(null);
       return;
     }
@@ -750,15 +753,20 @@ export function InventoryScreenView({
   const toggle = (source: DragSource) => {
     setHeld(null);
     const object = source.object;
+    const typed = takeCount();
+    const count = partOfStack(typed, object);
     if (openContainer && staging) {
-      // container mode: in from the pack, out of the container, or back
+      // container mode: in from the pack, out of the container, or back;
+      // with a typed count a marked one changes its count instead
       setNotice(null);
-      if (source.kind === "content") stage(staging.out.includes(object.id) ? { in: object.id } : { out: object.id });
-      else if (source.kind === "pack" && staging.in.includes(object.id)) stage({ out: object.id });
-      else if (source.kind === "pack") {
+      if (source.kind === "content") {
+        stage(staging.out.includes(object.id) && typed === null ? { in: object.id } : { out: object.id, count });
+      } else if (source.kind === "pack" && staging.in.includes(object.id)) {
+        stage(typed === null ? { out: object.id } : { in: object.id, count });
+      } else if (source.kind === "pack") {
         const result = putIn(openContainer, object);
         if (result.kind === "notice") setNotice(result.text);
-        else if (result.kind === "stage") stage(result);
+        else if (result.kind === "stage") stage({ ...result, count });
       }
       return;
     }
@@ -775,9 +783,16 @@ export function InventoryScreenView({
   const runMenuAction = (actionId: string) => {
     const object = menu ? findObject(menu.object.id) : null;
     setMenu(null);
+    const count = takeCount();
     if (!object?.letter || !controller) return;
     const action = inventoryContextActions.find((entry) => entry.id === actionId);
     if (!action) return;
+    // a typed count drops part of the stack, as in the game's own list
+    const part = partOfStack(count, object);
+    if (action.id === "drop" && part !== undefined) {
+      controller.runInventoryItemDropCount(object.letter, part);
+      return;
+    }
     // using an item (apply, invoke, read, eat, zap, ...) takes time and
     // usually needs the map: the screen gets out of the way at once
     if (!menuActionsThatKeepScreenOpen.has(action.id)) {
@@ -863,7 +878,8 @@ export function InventoryScreenView({
   };
 
   // keys while the screen is open (the pad sends the same keys): Escape and
-  // i close, m opens the item menu, e puts on or takes off, 1-3 use a set
+  // i close, m opens the item menu, e puts on or takes off, digits type a
+  // count for the next move (F1-F3 and Alt+1-3 use a set, as outside)
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const store = useGameStore.getState();
@@ -874,7 +890,7 @@ export function InventoryScreenView({
       if (event.key === "Escape") {
         if (menu) setMenu(null);
         else if (setsMenu) setSetsMenu(null);
-        else if (countPrompt) setCountPrompt(null);
+        else if (countRef.current) changeCount("");
         else if (held) setHeld(null);
         else if (staging) closeContainerPanel();
         else controller?.closeInventoryScreen();
@@ -896,8 +912,10 @@ export function InventoryScreenView({
         toggle(focusedObject.letter
           ? { kind: "pack", object: focusedObject }
           : { kind: "content", object: focusedObject, containerId: openContainer!.id });
-      } else if (!openContainer && /^[1-9]$/.test(event.key) && Number(event.key) <= EQUIPMENT_SET_COUNT && !event.ctrlKey && !event.altKey && !event.metaKey) {
-        applySet(Number(event.key) - 1);
+      } else if (/^[0-9]$/.test(event.key) && !event.ctrlKey && !event.altKey && !event.metaKey) {
+        changeCount(appendCountDigit(countRef.current, event.key));
+      } else if (event.key === "Backspace" && countRef.current) {
+        changeCount(countRef.current.slice(0, -1));
       } else {
         handled = false;
       }
@@ -1326,31 +1344,11 @@ export function InventoryScreenView({
       </div>
 
       <footer className="nh3d-invs-detail" aria-live="polite">
-        {countPrompt ? (
-          <form
-            className="nh3d-invs-prompt"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const count = Math.max(1, Math.min(countPrompt.object.quantity, Math.trunc(Number(countValue)) || 1));
-              setCountPrompt(null);
-              countPrompt.run(count);
-            }}
-          >
-            <span>{name(countPrompt.object)}</span>
-            <label>
-              {strings.countLabel}
-              <input
-                type="number"
-                min={1}
-                max={countPrompt.object.quantity}
-                value={countValue}
-                autoFocus
-                onChange={(event) => setCountValue(event.target.value)}
-              />
-            </label>
-            <button type="submit">{strings.ok}</button>
-            <button type="button" onClick={() => setCountPrompt(null)}>{strings.cancel}</button>
-          </form>
+        {countInput ? (
+          <div className="nh3d-invs-prompt nh3d-invs-count">
+            <span>{strings.countPending(Number(countInput))}</span>
+            <button type="button" onClick={() => changeCount("")}>{strings.cancel}</button>
+          </div>
         ) : detail ? (
           <>
             {detail.letter ? <span className="nh3d-invs-detail-letter">{detail.letter}</span> : null}

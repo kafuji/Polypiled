@@ -581,7 +581,7 @@ export const ko = {
       run: "실행",
       stop: "그만두기",
       turns: (n: number) => `약 ${n}턴`,
-      countLabel: "몇 개?",
+      countPending: (n: number) => `수량 ${n}: 다음에 옮기는 물건을 ${n}개만`,
       ok: "확인",
       setsLabel: "장비 세트",
       setDefaultName: (n: number) => `세트 ${n}`,

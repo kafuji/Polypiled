@@ -597,7 +597,7 @@ export const ptBrOverrides = {
       run: "Executar",
       stop: "Não",
       turns: (n: number) => `cerca de ${n} turnos`,
-      countLabel: "Quantos?",
+      countPending: (n: number) => `Quantidade ${n}: o próximo movimento leva ${n}`,
       ok: "OK",
       setsLabel: "Conjuntos de equipamento",
       setDefaultName: (n: number) => `Conjunto ${n}`,

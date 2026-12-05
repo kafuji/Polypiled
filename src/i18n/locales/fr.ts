@@ -606,7 +606,7 @@ export const fr = {
       run: "Lancer",
       stop: "Non",
       turns: (n: number) => `environ ${n} tours`,
-      countLabel: "Combien ?",
+      countPending: (n: number) => `Quantité ${n} : le prochain déplacement en prend ${n}`,
       ok: "OK",
       setsLabel: "Équipements",
       setDefaultName: (n: number) => `Ensemble ${n}`,

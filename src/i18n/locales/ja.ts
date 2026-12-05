@@ -568,7 +568,7 @@ export const jaOverrides: LocaleOverrides<TranslationDictionary> = {
       run: "実行",
       stop: "やめる",
       turns: (n: number) => `約 ${n} ターン`,
-      countLabel: "いくつ？",
+      countPending: (n: number) => `数量 ${n}：次に動かす物を ${n} 個だけ`,
       ok: "OK",
       setsLabel: "装備セット",
       setDefaultName: (n: number) => `セット ${n}`,

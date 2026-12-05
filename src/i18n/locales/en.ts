@@ -583,7 +583,7 @@ export const en = {
       run: "Go",
       stop: "Don't",
       turns: (n: number) => `about ${n} turns`,
-      countLabel: "How many?",
+      countPending: (n: number) => `Count ${n}: the next move takes ${n}`,
       ok: "OK",
       setsLabel: "Equipment sets",
       setDefaultName: (n: number) => `Set ${n}`,
