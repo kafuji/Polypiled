@@ -10,6 +10,7 @@ import { translatePlayerRank } from "./player-title";
 import { questPlaces } from "./proper-names";
 // Only called at run time, after both modules have loaded.
 import { presentGameMessage } from "./message-presentation";
+import { englishLeftover } from "./game-messages";
 
 // Messages that NetHack assembles from several pieces (verbs chosen at
 // runtime, vtense(), exclam(), shopkeeper honorifics, occupation text, ...).
@@ -1549,7 +1550,7 @@ const statusAndWhistleTemplates: readonly Template[] = [
     const name = target.trim() === "you" ? "あなた" : arg(target.trim());
     return `${artifactBlades[blade]}が${name}${verbs[verb]}！`;
   }],
-  [/^The (massive hammer|imaginary widget) hits!\s+(Lightning strikes|A hail of magic missiles strikes) (.+)[!.]$/, (blade, what, target) => `${artifactBlades[blade]}が命中した！ ${what === "Lightning strikes" ? "雷が" : "魔法の矢の雨が"}${target === "you" ? "あなた" : arg(target)}を打った！`],
+  [/^The (massive hammer|imaginary widget) hits!\s+(Lightning strikes|A hail of magic missiles strikes) (.+)[!.]$/, (blade, what, target) => `${artifactBlades[blade]}が命中した！${what === "Lightning strikes" ? "稲妻が" : "魔法の矢の雨が"}${target === "you" ? "あなた" : arg(target)}を撃った！`],
   [/^The (razor-sharp blade|vorpal blade) cuts (.+?) in half!$/, (blade, target) => `${artifactBlades[blade]}が${target === "you" ? "あなた" : arg(target)}を真っ二つにした！`],
   [/^The (razor-sharp blade|vorpal blade) slices through (.+?)'s? (.+)\.$/, (blade, target, part) => `${artifactBlades[blade]}が${arg(target)}の${limb(part)}を切り裂いた。`],
   [/^The (razor-sharp blade|vorpal blade) slices through your (.+)\.$/, (blade, part) => `${artifactBlades[blade]}があなたの${limb(part)}を切り裂いた。`],
@@ -1807,13 +1808,24 @@ export function translateAssembledMessage(message: string): string | undefined {
     const match = pattern.exec(message);
     if (match) return render(...match.slice(1));
   }
+  // A broad template ("The <missile> hits <target>!") can match a sentence whose
+  // pieces it does not know; a later, more specific one may leave no English.
+  let best: string | undefined;
+  let bestLeft = Infinity;
   for (const [pattern, render] of [...assembledMessageTemplates, ...statusAndWhistleTemplates]) {
     const match = pattern.exec(message);
     // A capture spanning a sentence boundary means several messages were joined.
     if (!match || match.slice(1).some((part) => part !== undefined && /[.!?]\s/.test(part))) continue;
     const result = render(...match.slice(1));
-    if (result) return result;
+    if (!result) continue;
+    const left = englishLeftover(message, result);
+    if (left === 0) return result;
+    if (left < bestLeft) {
+      best = result;
+      bestLeft = left;
+    }
   }
+  if (best !== undefined) return best;
   // Last: a look description would otherwise take any lowercase sentence that
   // names an item ahead of the templates above.
   return translateLookDescriptionMessage(message);

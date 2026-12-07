@@ -66,6 +66,17 @@ NetHack source revision above and run
 Messages built with `Sprintf`/`Strcat`, quest texts, rumors, oracles,
 epitaphs and other data-file text are outside this table.
 
+`scripts/i18n/extract-source-messages.mjs` with
+`src/i18n/source-message-coverage.test.ts` is the broader audit. It also
+follows a format passed as a variable or a ternary (`pline(fmt, whom)` after
+`fmt = "..."`, a buffer built with `Snprintf`/`strncat`, a `static const char`
+message, `pline(Blind ? "..." : "...")`), and fills `Adjmonnam()`/`x_monnam()`
+with their adjective ("The immobile jackal"), since those shapes were where
+leaks went unnoticed. Its samples are guessed from the C arguments, so many
+report lines are false alarms; check a line with a realistic sentence before
+adding a key. Monster adjectives belong in `translateMonsterName()`, so they work
+in every sentence.
+
 Keep runtime messages in English in the engine and state store. Sound effects,
 combat attribution, run history and other behavior depend on that text. Add
 translations in `src/i18n/game-messages.ts` only for complete, unambiguous
