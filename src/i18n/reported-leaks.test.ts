@@ -106,6 +106,12 @@ const messages: ReadonlyArray<readonly [string, string]> = [
   ["You see a little dog drop out of your pack!", "子犬が背負い袋から出てくるのが見えた！"],
   ["A viridian glow surrounds you.", "ビリジアン色の光があなたを包んだ。"],
   ["The fiery blade burns the jackal!", "炎の刃がジャッカルを焼いた！"],
+  ["The ice-cold blade hits it!", "氷の刃がそれを打った！"],
+  // Formats passed to pline() in a variable, and adjectives from Adjmonnam().
+  ["Your silver spear sears Vlad the Impaler's flesh!", "あなたの銀の槍が串刺し公ヴラドの肉を焼いた！"],
+  ["The immobile Vlad the Impaler seems to flinch.", "動けない串刺し公ヴラドはひるんだようだ。"],
+  ["You feel especially healthy.", "とりわけ健康になった気がする。"],
+  ["A chill runs down your spine.", "背骨に寒気が走った。"],
   ["You consume smoked newt.", "燻製のイモリの肉を食べた。"],
   ["There is a chest here.  Check it for traps?", "ここに宝箱がある。罠を調べますか？"],
   // Left in English once JNetHack's translation was no longer used.

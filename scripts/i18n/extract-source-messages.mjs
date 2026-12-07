@@ -18,6 +18,8 @@ const prefixes = {
   You_are: "You are ", pline_The: "The ", There: "There ", pline: "", Norep: "", verbalize: "", urgent_pline: "",
   pline_mon: "", pline_xy: "", custompline: "", com_pline: "", Sprintf: "", Snprintf: "",
 };
+// pline.c verbalize() shows its text in double quotes.
+const quote = (fn, text) => (fn === "verbalize" ? `"${text}"` : text);
 // Arguments skipped before the format for some functions.
 const skipArgs = { pline_mon: 1, pline_xy: 2, custompline: 1, Sprintf: 1, Snprintf: 2 };
 // Calls that only assemble text for a later prompt, window line or message.
@@ -156,9 +158,20 @@ function fills(arg) {
   if (ternary) return [...new Set([...fills(ternary[0]), ...fills(ternary[1])])];
   if (/^\(.*\)$/.test(arg) && !/^\([^()]*\)[^()]*\(/.test(arg)) return fills(arg.slice(1, -1).trim());
   const part = /\b(?:body_part|mbodypart)\s*\((?:[^,()]*,\s*)?([A-Z_]+)\)/.exec(arg);
-  if (part && bodyParts[part[1]]) return [/makeplural/.test(arg) ? `${bodyParts[part[1]]}s` : bodyParts[part[1]]];
+  if (part && bodyParts[part[1]]) return [/makeplural/.test(arg) ? ({ foot: "feet", tooth: "teeth" })[bodyParts[part[1]]] ?? `${bodyParts[part[1]]}s` : bodyParts[part[1]]];
   const color = /\bhcolor\s*\((NH_[A-Z_]+)\)/.exec(arg);
   if (color && colorNames[color[1]]) return [colorNames[color[1]]];
+  // strcat(s_suffix(whom), " flesh"): the pieces joined.
+  const joined = /^(?:strcat|Strcat)\s*\((.+),\s*("(?:[^"\\]|\\.)*")\s*\)$/.exec(arg);
+  if (joined) return fills(joined[1].trim()).map((value) => value + literalValue(joined[2]));
+  // Adjmonnam(mtmp, "immobile") and x_monnam(mtmp, ARTICLE_THE, "poor", ...): the adjective is part of the name.
+  const adjective = /\b(Adjmonnam|x_monnam)\s*\([^,]+,\s*(?:(ARTICLE_\w+|[^,"]+),\s*)?"([a-z][a-z ]*)"/.exec(arg);
+  if (adjective) {
+    const article = adjective[1] === "Adjmonnam" ? "The" : /ARTICLE_A\b/.test(adjective[2] ?? "") ? (/^[aeiou]/.test(adjective[3]) ? "an" : "a") : "the";
+    return [`${article} ${adjective[3]} jackal`];
+  }
+  // A struct's saved object name (uhitm.c saved_oname): an xname() without article.
+  if (/^[\w>.-]*\bsaved_oname$/.test(arg)) return ["silver saber", "spear"];
   if (/\bcurrency\s*\(/.test(arg)) return ["zorkmids"];
   if (/\bshkname\s*\(/.test(arg)) return ["Asidonhopo"];
   if (/\bshtypes\b/.test(arg)) return ["general store"];
@@ -172,8 +185,10 @@ function fills(arg) {
     if (resolved) return resolved;
   }
   const verb = /"([a-z][a-z ]*)"/.exec(arg)?.[1];
-  if (/\bTobjnam\s*\(/.test(arg) && verb) return [`The flute ${verbS(verb)}`, `The dagger ${verbS(verb)}`];
-  if (/\bYobjnam2\s*\(/.test(arg) && verb) return [`Your dagger ${verbS(verb)}`];
+  // Tobjnam(obj, Blind ? "hit" : "fly"): every verb it can take.
+  const verbs = [...arg.matchAll(/"([a-z][a-z ]*)"/g)].map((m) => verbS(m[1]));
+  if (/\bTobjnam\s*\(/.test(arg) && verb) return verbs.flatMap((v) => [`The flute ${v}`, `The dagger ${v}`]);
+  if (/\bYobjnam2\s*\(/.test(arg) && verb) return verbs.map((v) => `Your dagger ${v}`);
   if (/\bTobjnam\s*\(|\bYobjnam2\s*\(/.test(arg)) return ["The dagger"];
   if (/\b(?:otense|vtense|vobj)\s*\(/.test(arg) && verb) return [verbS(verb)];
   if (/\bMonnam\s*\(|\bYMonnam|\bAmonnam|\bMonnam/.test(arg)) return ["The jackal", "It"];
@@ -198,10 +213,76 @@ function fills(arg) {
 
 const conversionRe = /%(?:\d+\$)?[-+ #0]*(\d*|\*)(?:\.\d+)?(?:ll|l|h|z)?([sdiucfoxXp])|%%/g;
 
+// String constants by name, from every file: `static const char thump[] = "...";`
+// and `msg = "..."`, so a format passed as a variable can be found.
+const sourceFiles = readdirSync(srcDir).filter((name) => name.endsWith(".c"))
+  .map((file) => ({ file, src: stripComments(readFileSync(path.join(srcDir, file), "latin1")) }));
+// Declared ones only (`char name[] =` or `char *name =`), so a scratch buffer
+// that some other function fills is never taken for a constant.
+const constantRe = /(?:\bchar\s*\*\s*(?:const\s+)?([A-Za-z_]\w*)|\b([A-Za-z_]\w*)\s*\[\s*\])\s*=\s*((?:"(?:[^"\\\n]|\\.)*"\s*)+)(?=[,;])/g;
+const globalConstants = new Map();
+for (const { src } of sourceFiles) {
+  for (const m of src.matchAll(constantRe)) {
+    const name = m[1] ?? m[2];
+    if (!globalConstants.has(name)) globalConstants.set(name, []);
+    globalConstants.get(name).push(literalValue(m[3]));
+  }
+}
+
+/**
+ * The formats a non-literal format argument can hold, each with the
+ * arguments its own building call already consumed: `pline(fmt, whom)` after
+ * `fmt = "The silver sears %s!"`, or after `Snprintf(buf, n, "Your %s %s", a, b);
+ * strncat(buf, " %s!", ...); fmt = buf;`.
+ */
+function formatsOf(expr, depth = 0) {
+  if (depth > 4) return [];
+  const lit = literalValue(expr);
+  if (lit !== null) return [{ format: lit, args: [] }];
+  const ternary = splitTernary(expr);
+  if (ternary) return [...formatsOf(ternary[0], depth + 1), ...formatsOf(ternary[1], depth + 1)];
+  if (/^\(.*\)$/.test(expr) && !/^\([^()]*\)[^()]*\(/.test(expr)) return formatsOf(expr.slice(1, -1).trim(), depth + 1);
+  const named = /^([A-Za-z_]\w*)(?:\[\s*(\d+)\s*\])?$/.exec(expr);
+  if (!named) return [];
+  const [, name, index] = named;
+  const results = [];
+  const word = String.raw`\b${name}\b`;
+  // Assignments in the enclosing function (the last one wins at run time, but any can).
+  for (const m of scope.matchAll(new RegExp(String.raw`(?<![\w.>])${name}\s*=\s*([^;=][^;]*);`, "g"))) {
+    if (m[1].trim() !== name) results.push(...formatsOf(m[1].trim(), depth + 1));
+  }
+  // A buffer built with Sprintf()/Snprintf(), then extended with Strcat()/strncat() literals.
+  for (const m of scope.matchAll(new RegExp(String.raw`\b(Sprintf|Snprintf|Strcpy)\s*\(\s*${name}\s*,`, "g"))) {
+    const args = callArgs(scope, m.index + m[0].indexOf("("));
+    if (!args) continue;
+    const skip = m[1] === "Snprintf" ? 2 : 1;
+    const base = literalValue(args[skip] ?? "");
+    if (base === null) continue;
+    let format = m[1] === "Strcpy" ? base.replace(/%/g, "%%") : base;
+    const after = scope.slice(m.index);
+    for (const cat of after.matchAll(new RegExp(String.raw`\b(?:Strcat|strcat|strncat)\s*\(\s*${name}\s*,\s*((?:"(?:[^"\\\n]|\\.)*"\s*)+)`, "g"))) {
+      format += literalValue(cat[1]);
+    }
+    results.push({ format, args: m[1] === "Strcpy" ? [] : args.slice(skip + 1) });
+  }
+  // A parameter or a local variable never assigned a literal here: its value comes from elsewhere.
+  const declaredHere = new RegExp(String.raw`(?:\*\s*|char\s+)${name}\s*[\[,;)=]`).test(scope);
+  if (!results.length && !declaredHere) {
+    // A file-level constant, else one from another file, else a table of messages.
+    const local = [...fileSource.matchAll(constantRe)].filter((m) => (m[1] ?? m[2]) === name).map((m) => literalValue(m[3]));
+    for (const value of local.length ? local : globalConstants.get(name) ?? []) results.push({ format: value, args: [] });
+    const table = new RegExp(String.raw`${word}\s*\[[^\]]*\]\s*=\s*\{([^}]*)\}`).exec(fileSource);
+    if (!results.length && table) {
+      const values = [...table[1].matchAll(literalRe)].map((m) => literalValue(m[0]));
+      for (const value of index !== undefined && values[Number(index)] !== undefined ? [values[Number(index)]] : values) results.push({ format: value, args: [] });
+    }
+  }
+  const seen = new Set();
+  return results.filter(({ format }) => format && !seen.has(format) && seen.add(format));
+}
+
 const entries = [];
-for (const file of readdirSync(srcDir).filter((name) => name.endsWith(".c"))) {
-  const raw = readFileSync(path.join(srcDir, file), "latin1");
-  const src = stripComments(raw);
+for (const { file, src } of sourceFiles) {
   fileSource = src;
   const callRe = new RegExp(String.raw`\b(${Object.keys(prefixes).join("|")})\s*\(`, "g");
   for (const match of src.matchAll(callRe)) {
@@ -214,12 +295,21 @@ for (const file of readdirSync(srcDir).filter((name) => name.endsWith(".c"))) {
     // A function starts at a closing brace in the first column.
     scope = src.slice(Math.max(src.lastIndexOf("\n}", match.index), 0), match.index);
     const skip = skipArgs[fn] ?? 0;
-    const format = literalValue(args[skip] ?? "");
-    if (format === null || !format.trim() || /\n/.test(format)) continue;
-    const rest = args.slice(skip + 1);
     const line = src.slice(0, match.index).split("\n").length;
+    const literal = literalValue(args[skip] ?? "");
+    // A format held in a variable: only for calls that show it, not ones that build text.
+    const resolved = literal !== null ? [{ format: literal, args: [] }]
+      : sprintfCalls.has(fn) ? [] : formatsOf((args[skip] ?? "").trim());
+    for (const { format, args: built } of resolved) {
+      addEntry(file, line, fn, format, [...built, ...args.slice(skip + 1)], literal === null ? args[skip].trim() : undefined);
+    }
+  }
+}
+
+function addEntry(file, line, fn, format, rest, via) {
+    if (!format.trim() || /\n/.test(format)) return;
     // Sprintf() builds pieces too; keep only formats with some prose of their own.
-    if (sprintfCalls.has(fn) && (format.replace(conversionRe, " ").match(/[A-Za-z]{2,}/g) ?? []).length < 2) continue;
+    if (sprintfCalls.has(fn) && (format.replace(conversionRe, " ").match(/[A-Za-z]{2,}/g) ?? []).length < 2) return;
     const convs = [...format.matchAll(conversionRe)].filter((m) => m[0] !== "%%");
     let argIndex = 0;
     const slots = convs.map((c) => {
@@ -260,22 +350,21 @@ for (const file of readdirSync(srcDir).filter((name) => name.endsWith(".c"))) {
           remaining = Math.floor(remaining / f.length);
           return value;
         });
-        samples.add((prefixes[fn] + text).replace(/\s+$/, ""));
+        samples.add(quote(fn, (prefixes[fn] + text).replace(/\s+$/, "")));
       }
       groups.push([...samples]);
       // The format with this form's literal choices written in: a dictionary key.
       let slotIndex = 0;
-      forms.push(prefixes[fn] + format.replace(conversionRe, (m) => {
+      forms.push(quote(fn, prefixes[fn] + format.replace(conversionRe, (m) => {
         if (m === "%%") return m;
         const slot = slots[slotIndex++];
         return slot.choices ? chosen.get(slot).replace(/%/g, "%%") : m;
-      }));
+      })));
     }
     entries.push({
-      file, line, call: fn, format: prefixes[fn] + format, args: rest.join(" ,, ").replace(/\s+/g, " ").slice(0, 300),
+      file, line, call: fn, format: prefixes[fn] + format, ...(via ? { via } : {}), args: rest.join(" ,, ").replace(/\s+/g, " ").slice(0, 300),
       samples: [...new Set(groups.flat())], groups, forms,
     });
-  }
 }
 writeFileSync(outFile, JSON.stringify(entries, null, 1));
 console.log(entries.length);

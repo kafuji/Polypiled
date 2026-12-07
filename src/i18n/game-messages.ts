@@ -5,7 +5,7 @@ import { translateMonsterName } from "./game-monsters";
 import { translateGroundObject } from "./game-ground";
 import { nethack5ExtraMessages } from "./nethack5-extra-messages";
 import engravingsSource from "./data/engravings-ja.tsv?raw";
-import { lookupNethack5SourceExact, translateNethack5SourceMessage } from "./nethack5-source-messages";
+import { lookupNethack5SourceExact, translateMessageArgument, translateNethack5SourceMessage } from "./nethack5-source-messages";
 import { translateAssembledMessage } from "./nethack5-assembled-messages";
 import { translateRumor } from "./oracle-text";
 
@@ -709,8 +709,9 @@ const monsterActionsLongestFirst = Object.entries(monsterActions).sort(([a], [b]
 const bodyParts: Readonly<Record<string, string>> = {
   arm: "腕", arms: "両腕", back: "背中", body: "体", ears: "耳", eye: "目", eyes: "両目", face: "顔", finger: "指", fingers: "指", foot: "足", feet: "両足", hand: "手", hands: "両手", head: "頭", leg: "脚", legs: "両脚", mouth: "口", neck: "首", nose: "鼻", skin: "肌", stomach: "胃", throat: "喉", tongue: "舌", teeth: "歯", toes: "足の指", wings: "翼",
 };
+// Falls back to the source-format table's body parts (polymorphed forms, "spine", ...).
 const translateBodyPart = (text: string): string =>
-  Object.prototype.hasOwnProperty.call(bodyParts, text) ? bodyParts[text] : text;
+  Object.prototype.hasOwnProperty.call(bodyParts, text) ? bodyParts[text] : translateMessageArgument(text);
 const translateVisibleMonster = (text: string): string => {
   if (text === "you") return "あなた";
   const translated = translateMonsterName(`the ${text}`, "ja");
