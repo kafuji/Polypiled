@@ -1109,18 +1109,12 @@ newsym(coordxy x, coordxy y)
 void
 shieldeff(coordxy x, coordxy y)
 {
-    int i;
-
     if (!flags.sparkle)
         return;
-    if (cansee(x, y)) { /* Don't see anything if can't see the location */
-        for (i = 0; i < SHIELD_COUNT; i++) {
-            show_glyph(x, y, cmap_to_glyph(shield_static[i]));
-            flush_screen(1); /* make sure the glyph shows up */
-            nh_delay_output();
-        }
-        newsym(x, y); /* restore the old information */
-    }
+    /* Polypiled: the shell draws the shield in passing. Cycling the
+       SHIELD_COUNT shield glyphs with a delay each held the game for a
+       second per resisted attack and hid the monster behind them. */
+    nh3d_shield_effect(x, y);
 }
 
 staticfn int

@@ -93,6 +93,7 @@ export class RuntimePointerContract {
         shim_hero_blow: [4],
         shim_water_fall: [4],
         shim_force_bolt: [4],
+        shim_shield_effect: [4],
         shim_knowledge_frame: [1],
         shim_floor_here: [1],
         shim_monster_glance: [1],

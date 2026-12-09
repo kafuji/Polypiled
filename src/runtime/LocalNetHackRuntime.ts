@@ -344,6 +344,9 @@ class LocalNetHackRuntime {
       case "shim_force_bolt":
         return this.systems.mapCallbacks.handleShimForceBolt(args);
 
+      case "shim_shield_effect":
+        return this.systems.mapCallbacks.handleShimShieldEffect(args);
+
       case "shim_knowledge_frame":
         return this.systems.mapCallbacks.handleShimKnowledgeFrame(args);
 

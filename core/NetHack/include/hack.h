@@ -596,6 +596,10 @@ extern void nh3d_fell_into_water(struct monst *, coordxy, coordxy,
 #define NH3D_FORCE_BOLT_RESISTED 2
 #define NH3D_FORCE_BOLT_MISSED 3
 extern void nh3d_force_bolt(coordxy, coordxy, int outcome);
+/* Polypiled: magic shield pyrotechnics (a resisted attack) at a square the
+   hero sees; the shell draws it in passing instead of the core cycling 21
+   shield glyphs with a delay each, which held the game for a second */
+extern void nh3d_shield_effect(coordxy, coordxy);
 /* Polypiled: the hero attacked something (by_hero) or something attacked
    the hero; counted for the shell's music (win/shim/nh3d_knowledge.c) */
 extern void nh3d_note_engagement(boolean by_hero);

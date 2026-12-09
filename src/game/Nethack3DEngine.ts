@@ -1073,6 +1073,11 @@ class Nethack3DEngine implements Nethack3DEngineController {
         break;
       }
 
+      case "shield_effect": {
+        this.systems.mapEffects.shieldEffect(data.x, data.y);
+        break;
+      }
+
       case "water_fall": {
         this.systems.entityGrounding.noteWaterFall(
           typeof data.monsterId === "number" ? data.monsterId : null,

@@ -7,8 +7,8 @@ import type { GlyphCatalogEntry, GlyphCatalogMeta, GlyphCatalogRange } from "./t
 export const GLYPH_CATALOG_META: GlyphCatalogMeta = {
   sourceJsPath: "public/nethack-5.js",
   sourceWasmPath: "public/nethack-5.wasm",
-  sourceJsSha256: "523cd38445145571616dfff5ec96cedce595c0d36f36ff5697e8e7b49cad3d96",
-  sourceWasmSha256: "367e5e1120c01679f35af0fe302779cac3317f9754c34acdae1a4d6e6aa64063",
+  sourceJsSha256: "93325a0fd358349ef680e8319cd5fbd74c378a8125ed1a76cab7a2b5ce43c433",
+  sourceWasmSha256: "0cbc7b7d39eda238f8895de9308ca4fc0d988e1b2ad739026090059a50bf6f38",
   maxGlyph: 9624,
   noGlyph: 9624,
 };
