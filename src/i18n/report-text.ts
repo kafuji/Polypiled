@@ -181,6 +181,50 @@ function translateKiller(text: string): string {
   return `${shape}${m[4] === "in" ? "の姿の" : "に化けた"}${modifiers}${real}`;
 }
 
+// end.c deaths[]: the killer name when nothing killed the hero (raw "ascended").
+const deathNames: Readonly<Record<string, string>> = {
+  died: "死んだ", choked: "窒息した", poisoned: "毒で死んだ", starvation: "餓死した", drowning: "溺死した", burning: "焼死した",
+  "dissolving under the heat and pressure": "熱と圧力で溶けた", crushed: "押しつぶされた", "turned to stone": "石になった",
+  "turned into slime": "スライムになった", genocided: "抹殺された", panic: "パニックに陥った", trickery: "だまされた",
+  quit: "冒険をやめた", escaped: "脱出した", ascended: "昇天した", "Game over": "ゲームオーバー", "Run ended.": "冒険終了。",
+};
+// topten.c formatkiller() killed_by_prefix[]: "killed by a newt", "choked on a lichen corpse".
+const killedByPrefixes: ReadonlyArray<readonly [string, string]> = [
+  ["killed by ", "に殺された"], ["choked on ", "を喉に詰まらせた"], ["poisoned by ", "の毒で死んだ"], ["died of ", "で死んだ"],
+  ["drowned in ", "で溺れた"], ["burned by ", "に焼かれた"], ["dissolved in ", "に溶かされた"], ["crushed to death by ", "に押しつぶされた"],
+  ["petrified by ", "に石化された"], ["turned to slime by ", "にスライムにされた"],
+];
+// end.c really_done(): notes added to an escape or ascension.
+const deathNotes: Readonly<Record<string, string>> = {
+  " (with the Amulet)": "（イェンダーの魔除けを持って）", " (in celestial disgrace)": "（天上で恥をさらして）", " (with a fake Amulet)": "（偽の魔除けを持って）",
+};
+
+/**
+ * Polypiled: the cause of death shown on the death recap and the score list:
+ * a raw killer name ("ascended", "newt") or an xlogfile death ("killed by a
+ * newt, while sleeping"). Unknown text is kept.
+ */
+export function translateDeathText(text: string, locale: SupportedLocale): string {
+  if (locale !== "ja") return text;
+  // The run timeline stores the cause capitalized ("Ascended").
+  const raw = text.trim();
+  const lower = raw.charAt(0).toLowerCase() + raw.slice(1);
+  const trimmed = ownValue(deathNames, lower.replace(/ \(.*\)$/, "")) !== undefined
+    || killedByPrefixes.some(([prefix]) => lower.startsWith(prefix)) ? lower : raw;
+  const note = Object.keys(deathNotes).find((suffix) => trimmed.endsWith(suffix));
+  const body = note ? trimmed.slice(0, -note.length) : trimmed;
+  const tail = note ? deathNotes[note] : "";
+  const plain = ownValue(deathNames, body) ?? ownValue(unprefixedDeaths, body);
+  if (plain !== undefined) return `${plain}${tail}`;
+  const helpless = /^(.+), while (.+)$/.exec(body);
+  const core = helpless && ownValue(helplessReasons, helpless[2]) !== undefined ? helpless[1] : body;
+  const during = core === body ? "" : `${helplessReasons[helpless![2]]}間に`;
+  for (const [prefix, how] of killedByPrefixes) {
+    if (core.startsWith(prefix)) return `${during}${translateKiller(core.slice(prefix.length))}${how}${tail}`;
+  }
+  return `${translateKiller(body)}${tail}`;
+}
+
 // insight.c list_vanquished(): "a newt", "  7 gnomes", "the Oracle (twice)".
 function vanquishedMonster(name: string, plural: boolean): string | undefined {
   const candidates = [name];

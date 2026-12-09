@@ -1,10 +1,12 @@
+import endSource from "../../core/NetHack/src/end.c?raw";
+import toptenSource from "../../core/NetHack/src/topten.c?raw";
 import { describe, expect, it } from "vitest";
 import { translateGameMenuItem } from "./game-menu";
 import { translateGamePrompt } from "./game-prompts";
 import { translateHelpDocument } from "./help-text";
 import { translateInventoryCategory, translateInventoryItem } from "./inventory-text";
 import { presentGameMessage } from "./message-presentation";
-import { translateReportLine } from "./report-text";
+import { translateDeathText, translateReportLine } from "./report-text";
 
 const messages: ReadonlyArray<readonly [string, string]> = [
   ["Your vision seems to flatten for a moment but is normal now.", "視界が一瞬平らになったようだが、今は元に戻った。"],
@@ -24,6 +26,9 @@ const messages: ReadonlyArray<readonly [string, string]> = [
   ["You notice that there is no gravity here.", "ここには重力がないことに気づいた。"],
   ["What a strange feeling!", "なんて奇妙な感覚だ！"],
   ["The Archon gazes at the earth elemental...", "アルコンは大地の精霊をにらんだ……"],
+  // x_monnam(): adjectives inside a named player monster's title.
+  ["Michael the Magister swings his quarterstaff at Mike the invisible Chevalier.", "師範のマイケルが六尺棒で透明な騎士のマイクに攻撃した。"],
+  ["Michael the Magister hits Mike the invisible Chevalier.", "師範のマイケルが透明な騎士のマイクに攻撃を命中させた。"],
   ["The blinded Archon gazes toward it...", "盲目のアルコンはそれの方をにらんだ……"],
   // Found by scripts/i18n/play-bot.mjs.
   ["Something casts a spell at you!", "何かはあなたに呪文を唱えた！"],
@@ -175,6 +180,29 @@ function reportedLeaks(): void {
 
   it.each(windowLines)("translates the window line %s", (english, japanese) => {
     expect(presentGameMessage(translateReportLine(english, "ja"), "ja").text).toBe(japanese);
+  });
+
+  it.each([
+    ["ascended", "昇天した"],
+    ["Ascended", "昇天した"],
+    ["ascended (with the Amulet)", "昇天した（イェンダーの魔除けを持って）"],
+    ["killed by a newt, while sleeping", "眠っている間にイモリに殺された"],
+    ["newt", "イモリ"],
+  ])("translates the cause of death %s", (english, japanese) => {
+    expect(translateDeathText(english, "ja")).toBe(japanese);
+  });
+
+  // The death recap and score list show these raw; follow the source tables.
+  it("translates every end.c deaths[] name and topten.c killed_by_prefix[]", () => {
+    const strings = (source: string, table: string): string[] =>
+      [...(new RegExp(`${table}\\[\\] = \\{([^}]*)\\}`).exec(source)?.[1] ?? "").matchAll(/"([^"]*)"/g)].map((m) => m[1]);
+    const names = strings(endSource, "deaths");
+    const prefixes = strings(toptenSource, "killed_by_prefix").filter(Boolean);
+    expect(names.length).toBeGreaterThan(10);
+    expect(prefixes.length).toBeGreaterThan(5);
+    for (const text of [...names, ...prefixes.map((prefix) => `${prefix}a newt`)]) {
+      expect(translateDeathText(text, "ja"), text).toMatch(/^[^A-Za-z]+$/);
+    }
   });
 
   it.each(prompts)("translates the prompt %s", (english, japanese) => {

@@ -303,6 +303,9 @@ export function translateNethack5SourceMessage(message: string): string | undefi
   for (const { pattern, translation } of templates) {
     const match = pattern.exec(message);
     if (!match) continue;
+    // "%s %s" must not cut a titled name in two ("Mike" + "the invisible Chevalier").
+    if (match.slice(1).some((value, i, values) => /^[A-Z]\S*$/.test(value ?? "") && /^the /.test(values[i + 1] ?? "")
+      && message.includes(`${value} ${values[i + 1]}`))) continue;
     let mixed = false;
     const rendered = translation.replace(/\{(\d+)\}(?=(輝|光|オーラ)?)/g, (token: string, index: string, glow: string | undefined, offset: number) => {
       const value = match[Number(index)] ?? "";
