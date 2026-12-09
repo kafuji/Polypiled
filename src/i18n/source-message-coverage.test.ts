@@ -3,7 +3,8 @@
 //   NH_MESSAGE_SAMPLES=samples.json npx vitest run src/i18n/source-message-coverage.test.ts
 // Writes <samples>-untranslated.tsv next to the input (location, format, samples).
 // Each form of a message (one per choice of its literal arguments) must have
-// a Japanese sample; Sprintf() text may also be a prompt or a window line.
+// a Japanese sample; Sprintf() text may also be a prompt or a window line,
+// and questions are checked as the prompt dialog shows them.
 import { expect, it, vi } from "vitest";
 import { setCurrentLocale } from "./core";
 
@@ -32,7 +33,10 @@ it.skipIf(!samplesFile)("reports source messages without a Japanese rendering", 
   const report: string[] = [];
   for (const entry of entries) {
     const assembled = entry.call === "Sprintf" || entry.call === "Snprintf";
+    // Questions (yn(), ynq(), yn_function(), paranoid_query(), getlin()) are shown only as prompts.
+    const question = /^(?:yn_function|yn|y_n|ynq|ynaq|nyaq|nyNaq|ynNaq|paranoid_query|getlin)$/.test(entry.call ?? "");
     const render = (sample: string): string => {
+      if (question) return translateGamePrompt(sample, "ja");
       const message = presentGameMessage(sample, "ja").text;
       if (!assembled || !isUntranslated(message)) return message;
       return [translateGamePrompt(sample, "ja"), translateReportLine(sample, "ja"), translateGameMenuItem(sample, "", "ja")]

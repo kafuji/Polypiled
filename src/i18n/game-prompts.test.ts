@@ -12,7 +12,7 @@ describe("game prompt presentation", () => {
     expect(translateGamePrompt("Really quit? [yn] (n)", "ja")).toBe("本当に終了しますか？ [yn] (n)");
     expect(translateGamePrompt("What do you want to eat?", "ja")).toBe("何を食べますか？");
     expect(translateGamePrompt("Are you sure you want to pray? [yn] (n)", "ja")).toBe("本当に祈りますか？ [yn] (n)");
-    expect(translateGamePrompt("What tune are you playing? [5 notes, A-G]", "ja")).toBe("どの旋律を演奏しますか？ [5 notes, A-G]");
+    expect(translateGamePrompt("What tune are you playing? [5 notes, A-G]", "ja")).toBe("どの旋律を演奏しますか？［5音、A〜G］");
     expect(translateGamePrompt("What do you want to look at:", "ja")).toBe("何を調べますか：");
     expect(translateGamePrompt("Which spell would you like to cast?", "ja")).toBe("どの呪文を唱えますか？");
     expect(translateGamePrompt("Choose which spell to cast", "ja")).toBe("唱える呪文を選んでください");
@@ -69,7 +69,7 @@ describe("game prompt presentation", () => {
   it("translates container class menus without leaving English verbs", () => {
     expect(translateGamePrompt("Put in what type of objects?", "ja")).toBe("どの種類の物を入れますか？");
     expect(translateGamePrompt("What kinds of thing do you want to put in? [abc or ?*]", "ja"))
-      .toBe("どの種類の物を入れますか？ [abc or ?*]");
+      .toBe("どの種類の物を入れますか？ [abc または ?*]");
   });
 
   it("translates the just-picked-up menu choice", () => {
@@ -80,5 +80,15 @@ describe("game prompt presentation", () => {
   it("asks before a map click wades into water", () => {
     expect(translateGamePrompt("Really step into the water? [yn] (n)", "ja")).toMatch(/^本当に.+に入りますか？ \[yn\] \(n\)$/);
     expect(translateGamePrompt("Really swim into the moat? [yn] (n)", "ja")).toMatch(/^本当に.+に入りますか？/);
+  });
+
+  it("translates questions built around an object name or a typed yes", () => {
+    expect(translateGamePrompt("Attach your tallow candles to your Candelabrum of Invocation? [yn] (n)", "ja"))
+      .toBe("あなたの獣脂のろうそくをあなたの招来の燭台に取り付けますか？ [yn] (n)");
+    expect(translateGamePrompt("The lichen corpse smells like it could be rotten!  Eat it anyway? [yn] (n)", "ja"))
+      .toBe("地衣類の死体は腐っているかもしれないにおいがします！それでも食べますか？ [yn] (n)");
+    expect(translateGamePrompt("Refresh your memory anyway? [yn] (n)", "ja")).toBe("それでも記憶をリフレッシュしますか？ [yn] (n)");
+    expect(translateGamePrompt('"Yes" or "No": Are you sure you want to pray? [yes|no]', "ja"))
+      .toBe("yes か no で答えてください：本当に祈りますか？ [yes|no]");
   });
 });
