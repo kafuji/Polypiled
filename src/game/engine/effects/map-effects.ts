@@ -34,6 +34,8 @@ const FLOOR_Z = 0.025;
 const MAX_PIECES = 900;
 /** A square reprinted with an effect glyph this soon only refreshes it. */
 const RESPAWN_GUARD_MS = 70;
+/** A resist on the same square this soon shares the bubble already shown. */
+const SHIELD_RESPAWN_GUARD_MS = 250;
 
 /**
  * NetHack colour index → effect hue. Effects are drawn additively, so dark
@@ -169,6 +171,39 @@ export class MapEffects {
       default:
         this.spawnForceFlight(x, y);
         break;
+    }
+  }
+
+  /**
+   * Something at (x, y) resisted an attack: a bubble of magic shield flares
+   * around it and fades in about half a second. Drawn over the target, never
+   * in its place, and the game goes on meanwhile.
+   */
+  shieldEffect(x: number, y: number): void {
+    if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+    if (this.dependencies.terminalRendering.isTerminalDisplayMode()) return;
+    const key = `shield:${x},${y}`;
+    const nowMs = performance.now();
+    const lastMs = this.lastSpawnAtMsByKey.get(key);
+    // Several resists in one exchange show as one bubble, not a pile-up.
+    if (lastMs !== undefined && nowMs - lastMs < SHIELD_RESPAWN_GUARD_MS) return;
+    this.lastSpawnAtMsByKey.set(key, nowMs);
+    const cx = x * TILE_SIZE;
+    const cy = -y * TILE_SIZE;
+    this.addSprite(this.ensureRingTexture(), SHIELD_COLOR, cx, cy, BEAM_Z, {
+      fromScale: 0.9, toScale: 1.2, peakOpacity: 0.85, fadeInMs: 40, lifeMs: 520,
+    });
+    this.addSprite(this.ensureGlowTexture(), SHIELD_COLOR, cx, cy, BEAM_Z, {
+      fromScale: 1.0, toScale: 1.25, peakOpacity: 0.3, fadeInMs: 40, lifeMs: 440,
+    });
+    for (let i = 0; i < 6; i++) {
+      const angle = (i / 6) * Math.PI * 2 + Math.random() * 0.5;
+      this.addSprite(this.ensureGlowTexture(), WHITE, cx + Math.cos(angle) * 0.42, cy + Math.sin(angle) * 0.42, BEAM_Z, {
+        fromScale: 0.1, toScale: 0.02, peakOpacity: 0.9, fadeInMs: 0,
+        lifeMs: 240 + Math.random() * 160, delayMs: Math.random() * 120,
+        velocity: new THREE.Vector3(0, 0, 0.6 + Math.random() * 0.4),
+        drag: 2,
+      });
     }
   }
 

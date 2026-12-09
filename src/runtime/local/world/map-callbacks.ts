@@ -588,6 +588,23 @@ export class RuntimeMapCallbacks {
     return 0;
   }
 
+  // Polypiled: something the hero sees resisted an attack at (x, y): the
+  // core's magic shield pyrotechnics (display.c shieldeff(), explode.c via
+  // winshim.c nh3d_shield_effect()). The shell draws it in passing; the core
+  // no longer holds the game for it.
+  handleShimShieldEffect(args) {
+    const [rawX, rawY] = args as number[];
+    if (!Number.isFinite(rawX) || !Number.isFinite(rawY) || !this.deps.coordinator.eventHandler) {
+      return 0;
+    }
+    this.deps.coordinator.emit({
+      type: "shield_effect",
+      x: Math.trunc(rawX),
+      y: Math.trunc(rawY),
+    });
+    return 0;
+  }
+
   handleShimCliparound(args) {
     const [clipX, clipY] = args;
     this.deps.coordinator.logRoutine(

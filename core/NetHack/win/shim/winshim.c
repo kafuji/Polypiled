@@ -291,6 +291,14 @@ nh3d_force_bolt(coordxy x, coordxy y, int outcome)
 }
 
 void
+nh3d_shield_effect(coordxy x, coordxy y)
+{
+    if (!isok(x, y) || !cansee(x, y))
+        return;
+    nh3d_queue_shim_notification("shim_shield_effect", x, y, 0, 0);
+}
+
+void
 nh3d_hero_dodged(void)
 {
     nh3d_note_engagement(FALSE); /* a monster's blow misses the hero */

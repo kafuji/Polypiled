@@ -204,7 +204,7 @@ explode(
     char olet,    /* object class or BURNING_OIL or MON_EXPLODE */
     int expltype) /* explosion type: controls color of explosion glyphs */
 {
-    int i, j, k, damu = dam;
+    int i, j, damu = dam; /* Polypiled: k went with the shield cycle */
     boolean starting = 1;
     boolean visible, any_shield;
     int uhurt = 0, /* 0=unhurt, 1=items damaged, 2=you and items damaged */
@@ -416,40 +416,17 @@ explode(
             }
         curs_on_u(); /* will flush screen and output */
 
-        if (any_shield && flags.sparkle) { /* simulate shield effect */
-            for (k = 0; k < SHIELD_COUNT; k++) {
-                for (i = 0; i < 3; i++)
-                    for (j = 0; j < 3; j++) {
-                        xx = x + i - 1;
-                        yy = y + j - 1;
-                        if ((explmask[i][j] & (EXPL_MON | EXPL_HERO)) != 0)
-                            /*
-                             * Bypass tmp_at() and send the shield glyphs
-                             * directly to the buffered screen.  tmp_at()
-                             * will clean up the location for us later.
-                             */
-                            show_glyph(xx, yy,
-                                       cmap_to_glyph(shield_static[k]));
-                    }
-                curs_on_u(); /* will flush screen and output */
-                nh_delay_output();
-            }
-
-            /* Cover last shield glyph with blast symbol. */
+        /* Polypiled: the shell draws the shield over each resisting square
+           in passing; cycling the SHIELD_COUNT shield glyphs with a delay
+           each held the game for a second and hid who resisted */
+        if (any_shield && flags.sparkle) /* simulate shield effect */
             for (i = 0; i < 3; i++)
-                for (j = 0; j < 3; j++) {
-                    xx = x + i - 1;
-                    yy = y + j - 1;
+                for (j = 0; j < 3; j++)
                     if ((explmask[i][j] & (EXPL_MON | EXPL_HERO)) != 0)
-                        show_glyph(xx, yy,
-                                   explosion_to_glyph(expltype,
-                                                      explosion[i][j]));
-                }
-
-        } else { /* delay a little bit. */
-            nh_delay_output();
-            nh_delay_output();
-        }
+                        nh3d_shield_effect(x + i - 1, y + j - 1);
+        /* delay a little bit. */
+        nh_delay_output();
+        nh_delay_output();
 
         tmp_at(DISP_END, 0); /* clear the explosion */
     } else {
