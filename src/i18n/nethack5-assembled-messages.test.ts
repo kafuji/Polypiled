@@ -99,7 +99,7 @@ describe("assembled NetHack 5 messages", () => {
   });
 
   it("recognizes prompts with gold in the choice list and status words", () => {
-    expect(translateGamePrompt("What do you want to throw? [$b or ?*]", "ja")).toBe("何を投げますか？ [$b or ?*]");
+    expect(translateGamePrompt("What do you want to throw? [$b or ?*]", "ja")).toBe("何を投げますか？ [$b または ?*]");
     expect(translateStatusBadgeLabel("Hungry", "ja")).toBe("空腹");
     expect(translateStatusBadgeLabel("Hungry", "en")).toBe("Hungry");
   });

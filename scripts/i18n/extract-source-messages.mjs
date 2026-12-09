@@ -17,11 +17,15 @@ const prefixes = {
   You: "You ", Your: "Your ", You_feel: "You feel ", You_hear: "You hear ", You_see: "You see ", You_cant: "You can't ",
   You_are: "You are ", pline_The: "The ", There: "There ", pline: "", Norep: "", verbalize: "", urgent_pline: "",
   pline_mon: "", pline_xy: "", custompline: "", com_pline: "", Sprintf: "", Snprintf: "",
+  // Questions: hack.h's yn()/ynq()/... macros, yn_function(), paranoid_query() and getlin().
+  yn_function: "", yn: "", y_n: "", ynq: "", ynaq: "", nyaq: "", nyNaq: "", ynNaq: "", paranoid_query: "", getlin: "",
 };
 // pline.c verbalize() shows its text in double quotes.
 const quote = (fn, text) => (fn === "verbalize" ? `"${text}"` : text);
 // Arguments skipped before the format for some functions.
-const skipArgs = { pline_mon: 1, pline_xy: 2, custompline: 1, Sprintf: 1, Snprintf: 2 };
+const skipArgs = { pline_mon: 1, pline_xy: 2, custompline: 1, Sprintf: 1, Snprintf: 2, paranoid_query: 1 };
+// Calls whose text is shown as a question (QuestionDialog/TextInputDialog).
+const promptCalls = new Set(["yn_function", "yn", "y_n", "ynq", "ynaq", "nyaq", "nyNaq", "ynNaq", "paranoid_query", "getlin"]);
 // Calls that only assemble text for a later prompt, window line or message.
 const sprintfCalls = new Set(["Sprintf", "Snprintf"]);
 
@@ -70,7 +74,7 @@ function literalValue(expr) {
   if (!/^\s*(?:"(?:[^"\\\n]|\\.)*"\s*)+$/.test(expr)) return null;
   return [...expr.matchAll(literalRe)].map((m) => {
     try {
-      return JSON.parse(`"${m[1].replace(/\\'/g, "'").replace(/\\([0-7]{1,3})/g, "")}"`);
+      return JSON.parse(`"${m[1].replace(/\\'/g, "'").replace(/\\033/g, "\\u001b").replace(/\\([0-7]{1,3})/g, "")}"`);
     } catch {
       return m[1].replace(/\\(.)/g, "$1"); // escapes JSON lacks, such as "\." in a path
     }
@@ -242,6 +246,8 @@ function formatsOf(expr, depth = 0) {
   const ternary = splitTernary(expr);
   if (ternary) return [...formatsOf(ternary[0], depth + 1), ...formatsOf(ternary[1], depth + 1)];
   if (/^\(.*\)$/.test(expr) && !/^\([^()]*\)[^()]*\(/.test(expr)) return formatsOf(expr.slice(1, -1).trim(), depth + 1);
+  const inline = /^safe_qbuf\s*\(/.exec(expr);
+  if (inline) return safeQbufFormats(callArgs(expr, inline[0].length - 1), depth);
   const named = /^([A-Za-z_]\w*)(?:\[\s*(\d+)\s*\])?$/.exec(expr);
   if (!named) return [];
   const [, name, index] = named;
@@ -265,6 +271,12 @@ function formatsOf(expr, depth = 0) {
     }
     results.push({ format, args: m[1] === "Strcpy" ? [] : args.slice(skip + 1) });
   }
+  // objnam.c safe_qbuf(buf, prefix, suffix, obj, func, ...): prefix, the object's name, suffix.
+  for (const m of scope.matchAll(new RegExp(String.raw`\bsafe_qbuf\s*\(\s*${name}\s*,`, "g"))) {
+    const args = callArgs(scope, m.index + m[0].indexOf("("));
+    // safe_qbuf(qbuf, qbuf, ...) extends an earlier build of the same buffer.
+    if (args && args[1] !== name) results.push(...safeQbufFormats(args, depth));
+  }
   // A parameter or a local variable never assigned a literal here: its value comes from elsewhere.
   const declaredHere = new RegExp(String.raw`(?:\*\s*|char\s+)${name}\s*[\[,;)=]`).test(scope);
   if (!results.length && !declaredHere) {
@@ -279,6 +291,26 @@ function formatsOf(expr, depth = 0) {
   }
   const seen = new Set();
   return results.filter(({ format }) => format && !seen.has(format) && seen.add(format));
+}
+
+/** Formats of safe_qbuf(buf, prefix, suffix, obj, func, altfunc, last): prefix + name + suffix. */
+function safeQbufFormats(args, depth) {
+  if (!args || args.length < 5) return [];
+  const part = (expr) => (/^\(\s*char\s*\*\s*\)\s*0$|^NULL$|^0$/.test(expr) ? [{ format: "", args: [] }] : formatsOf(expr, depth + 1));
+  const results = [];
+  for (let pre of part(args[1])) {
+    // apply.c builds the candelabrum question in two steps, cutting the first
+    // one's suffix at an ESC marker (" to\033...") before adding the second name.
+    const mark = pre.format.indexOf("\x1b");
+    if (args[1] === args[0] && mark >= 0) {
+      const head = pre.format.slice(0, mark);
+      pre = { format: `${head} `, args: pre.args.slice(0, [...head.matchAll(conversionRe)].filter((c) => c[0] !== "%%").length) };
+    }
+    for (const suf of part(args[2])) {
+      results.push({ format: `${pre.format}%s${suf.format}`, args: [...pre.args, `${args[4]}(${args[3]})`, ...suf.args] });
+    }
+  }
+  return results;
 }
 
 const entries = [];

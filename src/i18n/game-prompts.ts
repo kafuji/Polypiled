@@ -7,6 +7,7 @@ import { nethack5ExtraMessages } from "./nethack5-extra-messages";
 import { lookupNethack5SourceExact, translateNethack5SourceMessage } from "./nethack5-source-messages";
 import { englishLeftover } from "./game-messages";
 import { translateAssembledMessage } from "./nethack5-assembled-messages";
+import { presentGameMessage } from "./message-presentation";
 
 // Prompts are presented separately from their raw values, which determine
 // choices, command routing and submitted input. Keep this list exact.
@@ -66,6 +67,16 @@ const japanesePrompts: Readonly<Record<string, string>> = {
   "What command?": "どのコマンドですか？",
   "How much will you offer?": "いくら捧げますか？",
   "What tune are you playing?": "どの旋律を演奏しますか？",
+  "Continue eating?": "食べ続けますか？",
+  "Die?": "死にますか？",
+  "Improvise?": "即興で演奏しますか？",
+  "Lock it?": "施錠しますか？",
+  "Unlock it?": "解錠しますか？",
+  // Brackets that hold a hint rather than choice letters.
+  "What tune are you playing? [5 notes, A-G]": "どの旋律を演奏しますか？［5音、A〜G］",
+  "Become what kind of monster? [type the name]": "どの種類のモンスターに変身しますか？［名前を入力］",
+  "To what level do you want to teleport? [type a number or name]": "何階にテレポートしますか？［数字か名前を入力］",
+  "To what level do you want to teleport? [type a number, name, or ? for a menu]": "何階にテレポートしますか？［数字か名前を入力、? でメニュー］",
   "What monster do you want to genocide?": "どのモンスターを抹殺しますか？",
   "What class of monsters do you wish to genocide?": "どの種類のモンスターを抹殺しますか？",
   "What class of monsters do you want to genocide?": "どの種類のモンスターを抹殺しますか？",
@@ -200,7 +211,28 @@ const japanesePromptTemplates: readonly [RegExp, (...values: string[]) => string
   }],
   [/^You are wielding ([^.!?\n]+)\.  Ready ([^?\n]+) instead\?$/, (current, replacement) => `${translatePromptObject(current)}を手に持っています。代わりに${translatePromptObject(replacement)}を準備しますか？`],
   [/^You have ([^.!?\n]+) readied\.  Wield ([^?\n]+) instead\?$/, (current, replacement) => `${translatePromptObject(current)}を準備しています。代わりに${translatePromptObject(replacement)}を手に持ちますか？`],
-  [/^There is a bear trap here \(([^()\n]+)\); eat it\?$/, (state) => `ここにクマ捕り罠があります（${state}）。食べますか？`],
+  [/^There is a bear trap here \((holding you|armed)\); eat it\?$/, (state) => `ここにクマ捕り罠があります（${state === "armed" ? "作動中" : "あなたを挟んでいます"}）。食べますか？`],
+  // eat.c edibility_prompts(): a warning from the smell, then "Eat it anyway?".
+  [/^(.+?) smells? (like (?:it|they) could be tainted!|like (?:it|they) could be something very dangerous!|like (?:it|they) could be tainted\.|like (?:it|they) could be rotten!|like (?:it|they) might be poisonous!|like (?:it|they) might have been poisoned\.|unhealthy\.|rather acidic\.|disgusting to you right now\.|foul and unfamiliar to you\.|unfamiliar to you\.)  Eat (?:it|one) anyway\?$/, (item, smell) => {
+    const smells: readonly [RegExp, string][] = [
+      [/tainted!/, "汚染されているかもしれないにおいがします！"], [/very dangerous/, "何かとても危険なもののようなにおいがします！"],
+      [/tainted\./, "汚染されているかもしれないにおいがします。"], [/rotten/, "腐っているかもしれないにおいがします！"],
+      [/poisonous/, "毒があるかもしれないにおいがします！"], [/poisoned/, "毒を盛られているかもしれないにおいがします。"],
+      [/unhealthy/, "体に悪そうなにおいがします。"], [/acidic/, "かなり酸っぱいにおいがします。"],
+      [/disgusting/, "今のあなたには不快なにおいがします。"], [/foul/, "嫌な、なじみのないにおいがします。"], [/unfamiliar/, "なじみのないにおいがします。"],
+    ];
+    const text = smells.find(([pattern]) => pattern.test(smell))?.[1] ?? "";
+    return `${translateInventoryItem(item.replace(/^The /, "the "), "ja")}は${text}それでも食べますか？`;
+  }],
+  // hack.c: confirmation before entering a cloud; the verb is the hero's way of moving.
+  [/^[A-Z][a-z]+ into that (poison gas|vapor) cloud\?$/, (kind) => `その${kind === "vapor" ? "蒸気" : "毒ガス"}の雲に入りますか？`],
+  // shk.c: the shopkeeper asks to be paid for damage ("Cad!  You did ...").
+  [/^("[A-Z][a-z]+!  )?You did (\d+) (zorkmids?|gold pieces?) worth of damage!"?  Pay\?$/, (cad, amount, currency) => {
+    const owed = `${currency.startsWith("gold") ? `金貨 ${amount} 枚` : `${amount} ゾークミド`}分の損害を与えた`;
+    return cad ? `「ろくでなしめ！ ${owed}な！」払いますか？` : `${owed}。払いますか？`;
+  }],
+  // invent.c askchain(): one inventory line as a question ("a - a +0 dagger (weapon in hand)?").
+  [/^([a-zA-Z$#]) - ([^?\n]+)\?$/, (letter, item) => `${letter} - ${translatePromptObject(item)}？`],
   [/^Unlock it with ([^?\n]+)\?$/, (item) => `${translatePromptObject(item)}で鍵を開けますか？`],
   [/^How much will you offer \(suggested: (\d+) or (\d+)\)\?$/, (first, second) => `いくら捧げますか？（推奨：${first} または ${second}）`],
   [/^That ([^.!?\n]+) will cost you (\d+) (zorkmids?|gold pieces?)\.$/, (item, price, currency) => `${translatePromptObject(item)}の代金は${currency.startsWith("gold") ? `金貨 ${price} 枚` : ` ${price} ゾークミド`}です。`],
@@ -230,8 +262,12 @@ export function translateGamePrompt(prompt: string, locale: SupportedLocale): st
   const [, leading, content, trailing] = whitespace;
   // Some runtimes append choice keys and a default to the question. Preserve
   // those bytes exactly; only a recognized question can be translated.
-  const choiceSuffix = /^(.*?)(\s+\[[a-zA-Z0-9?*#$,\-/ ]+\](?:\s+\([a-zA-Z0-9?*#]\))?)$/.exec(content);
-  const text = choiceSuffix?.[1] ?? content;
+  if (Object.prototype.hasOwnProperty.call(japanesePrompts, content)) return withJapaneseProperNames(`${leading}${japanesePrompts[content]}${trailing}`);
+  // cmd.c paranoid_ynq() asks for a typed "yes" ("[yes|no]"), and after a
+  // wrong answer repeats the question behind '"Yes" or "No": '.
+  const choiceSuffix = /^(.*?)(\s+\[[a-zA-Z0-9?*#$,\-/| ]+\](?:\s+\([a-zA-Z0-9?*#]\))?)$/.exec(content);
+  const retry = /^"Yes" or "No": (.*)$/s.exec(choiceSuffix?.[1] ?? content);
+  const text = retry?.[1] ?? choiceSuffix?.[1] ?? content;
   let translated = Object.prototype.hasOwnProperty.call(japanesePrompts, text)
     ? japanesePrompts[text]
     : Object.prototype.hasOwnProperty.call(nethack5ExtraMessages, text) ? nethack5ExtraMessages[text] : undefined;
@@ -244,15 +280,23 @@ export function translateGamePrompt(prompt: string, locale: SupportedLocale): st
       }
     }
   }
-  // Prompts share their wording with the assembled and source message tables;
-  // use it only when the rendering leaves no English from the prompt behind.
+  // Prompts share their wording with the message tables; use a rendering
+  // from them only when it leaves no English from the prompt behind.
+  // Last, the full message pipeline, whose reference translations hold many
+  // questions ("Improvise?") that the tables above lack.
   if (translated === undefined) {
-    const source = translateAssembledMessage(text) ?? lookupNethack5SourceExact(text) ?? translateNethack5SourceMessage(text);
     // The letters offered in brackets stay as they are.
     const letters = /\[[^\n]*\]/g;
-    if (source !== undefined && source !== text && englishLeftover(text.replace(letters, ""), source.replace(letters, "")) === 0) translated = source;
+    // So do the player's own words, shown in 「」 (a label, a note, an option name).
+    const quoted = /「[^」\n]*」/g;
+    const clean = (candidate: string | undefined): string | undefined =>
+      candidate !== undefined && candidate !== text && englishLeftover(text.replace(letters, ""), candidate.replace(letters, "").replace(quoted, "")) === 0 ? candidate : undefined;
+    translated = clean(translateAssembledMessage(text)) ?? clean(lookupNethack5SourceExact(text))
+      ?? clean(translateNethack5SourceMessage(text)) ?? clean(presentGameMessage(text, "ja").text);
   }
+  if (translated !== undefined && retry) translated = `yes か no で答えてください：${translated}`;
   return translated === undefined
     ? prompt
-    : withJapaneseProperNames(`${leading}${translated}${choiceSuffix?.[2] ?? ""}${trailing}`);
+    // getobj()'s "[abc or ?*]": the letters stay, the joining word does not.
+    : withJapaneseProperNames(`${leading}${translated}${(choiceSuffix?.[2] ?? "").replace(/ or (\?\*\])$/, " または $1")}${trailing}`);
 }

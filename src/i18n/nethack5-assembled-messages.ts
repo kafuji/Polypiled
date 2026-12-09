@@ -573,7 +573,7 @@ export const assembledMessageTemplates: readonly Template[] = [
   [/^Are you trying to use (\S+) as specified in the Guidebook\?$/, (key) => `ガイドブックにある ${key} を使おうとしていますか？`],
   [/^and press the <(.)> key\.$/, (key) => `<${key}> キーを押してください。`],
   [/^(\S+)\s+(.+) \(#(\w+)\)\.$/, (key, description, command) => `${key} ${lookupNethack5SourceExact(description) ?? arg(description)}（#${command}）。`],
-  [/^Set (\S+) to what\?$/, (option) => `${option} を何に設定しますか？`],
+  [/^Set (\S+) to what\?$/, (option) => `オプション「${option}」を何に設定しますか？`],
   [/^You ready: ([A-Za-z]) - (.+)\.$/, (letter, item) => `${letter} - ${thing(item)}を準備した。`],
   // trap.c squeaky board: "squeaks a D flat note".
   [/^A board beneath (you|.+?) squeaks? an? (.+?)(?: note)?(?: loudly)?\.$/, (who, note) => `${who === "you" ? "足元" : `${arg(who)}の足元`}の床板が${noteName(note)}の音できしんだ。`],
