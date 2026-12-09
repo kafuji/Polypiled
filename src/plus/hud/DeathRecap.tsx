@@ -1,6 +1,7 @@
 import { useMemo, useRef, useState } from "react";
 import { useI18n } from "../../i18n";
 import { presentGameMessage } from "../../i18n/message-presentation";
+import { translateDeathText } from "../../i18n/report-text";
 import { useGameStore } from "../../state/gameStore";
 import { collectRecapLines, recapStateText, RECAP_TURNS } from "./death-recap";
 import { askAdvisor, describeApiError } from "../agent/agent-brain";
@@ -67,7 +68,7 @@ export function DeathRecap({ enabled }: { readonly enabled: boolean }) {
           <span className="nh3d-death-recap-sum">{d.damageTaken(totalTaken)}</span>
         ) : null}
       </div>
-      {gameOver.deathMessage ? <div className="nh3d-death-recap-cause">☠ {presentGameMessage(gameOver.deathMessage, locale).text}</div> : null}
+      {gameOver.deathMessage ? <div className="nh3d-death-recap-cause">☠ {translateDeathText(gameOver.deathMessage, locale)}</div> : null}
       <ol className="nh3d-death-recap-lines">
         {lines.map((line, index) => (
           <li key={index} className={line.taken > 0 ? "is-hurt" : undefined}>

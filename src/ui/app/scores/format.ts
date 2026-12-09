@@ -10,6 +10,8 @@ import {
 import {
   plusStrings
 } from "../shared/translations";
+import { getCurrentLocale } from "../../../i18n/core";
+import { translateDeathText } from "../../../i18n/report-text";
 
 // nh3d-plus: localized via src/plus/i18n.
 const topScoreStrings = plusStrings.topScores;
@@ -266,8 +268,14 @@ export function formatTopScoreSnapshotStatus(score: TopScoreRecord): string | nu
   return score.detail ? null : topScoreStrings.format.archiveOnly;
 }
 
-export function formatTopScoreResultSummary(score: TopScoreRecord): string {
+/** Polypiled: the recorded cause of death, for display in the current language. */
+export function formatTopScoreDeath(score: TopScoreRecord): string {
   const cause = String(score.death ?? "").trim();
+  return cause ? translateDeathText(cause, getCurrentLocale()) : "";
+}
+
+export function formatTopScoreResultSummary(score: TopScoreRecord): string {
+  const cause = formatTopScoreDeath(score);
   const location = resolveTopScoreLocationLabel(score);
   const unknownDepth = topScoreStrings.format.unknownDepth;
   if (cause && location !== unknownDepth) {

@@ -48,6 +48,28 @@ const monsters: Readonly<Record<string, string>> = {
   "newt": "イモリ", "gecko": "ヤモリ", "lizard": "トカゲ", "nymph": "ニンフ", "small mimic": "小さなミミック", "large mimic": "大きなミミック",
 };
 
+const adjectives: Readonly<Record<string, string>> = {
+  renegade: "背教の", tame: "飼いならされた", peaceful: "友好的な", invisible: "透明な", saddled: "鞍を付けた", poor: "かわいそうな",
+  // Polypiled: farlook tells how hurt a seen monster looks (pager.c mon_looks_hurt()).
+  uninjured: "無傷の", wounded: "負傷した", "badly wounded": "重傷の", "nearly dead": "瀕死の",
+  // Adjmonnam()/x_monnam() adjectives in the NetHack source ("The immobile jackal seems to flinch.").
+  immobile: "動けない", blind: "盲目の", blinded: "目のくらんだ", plain: "平凡な", beautiful: "美しい", angry: "怒った",
+  falling: "落ちてくる", hurtling: "飛んでくる", sleeping: "眠っている", "seemingly dead": "死んだように見える",
+};
+const adjectivePattern = new RegExp(`^(${Object.keys(adjectives).join("|")}) (.+)$`);
+
+/** Split leading x_monnam() adjectives off a name: "invisible saddled pony" -> 透明な鞍を付けた, "pony". */
+function splitAdjectives(text: string): { modifiers: string; name: string } {
+  let name = text;
+  let modifiers = "";
+  for (;;) {
+    const modifier = adjectivePattern.exec(name);
+    if (!modifier) return { modifiers, name };
+    modifiers += adjectives[modifier[1]];
+    name = modifier[2];
+  }
+}
+
 /** Translate only an unmodified common monster name, preserving unknown text. */
 export function translateMonsterName(text: string, locale: SupportedLocale): string {
   if (locale !== "ja") return text;
@@ -56,29 +78,25 @@ export function translateMonsterName(text: string, locale: SupportedLocale): str
   if (ghost) return `${ghost[1]}の幽霊`;
   // bogusmon.txt's personal names have no article, nor do player monsters ("Mike the Traveler").
   if (/^[A-Z]/.test(text) && own(hallucinated, text) !== undefined) return hallucinated[text];
-  const titled = /^(\S+) the ([A-Z].*)$/.exec(text);
-  if (titled && translatePlayerRank(titled[2], "ja") !== titled[2]) return `${translatePlayerRank(titled[2], "ja")}の${playerMonsterName(titled[1])}`;
+  // do_name.c x_monnam(): adjectives go right after " the " of a named player
+  // monster ("Mike the invisible Chevalier") or a shopkeeper ("Asidonhopo the
+  // invisible shopkeeper", "Asidonhopo the blue dragon").
+  const titled = /^([A-Z]\S*(?: [A-Z]\S*)*?) the (.+)$/.exec(text);
+  if (titled) {
+    const { modifiers, name } = splitAdjectives(titled[2]);
+    const rank = translatePlayerRank(name, "ja");
+    if (/^[A-Z]/.test(name) && rank !== name) return `${modifiers}${rank}の${playerMonsterName(titled[1])}`;
+    const kind = name === "shopkeeper" ? "店主" : own(monsters, name) ?? lookupImportedJapaneseEntity(name);
+    if (/^[a-z]/.test(name) && kind !== undefined) return `${modifiers}${kind}の${titled[1]}`;
+  }
   // A unique monster has no article ("You miss Medusa.").
   if (/^[A-Z]/.test(text) && own(monsters, text) !== undefined) return monsters[text];
   // A bare name may be a pet's individual name (even "dog" or "jackal").
   const match = /^(the |The |a |an |A |An |your |Your )(.+)$/.exec(text);
   if (!match) return text;
-  const adjectives: Readonly<Record<string, string>> = {
-    renegade: "背教の", tame: "飼いならされた", peaceful: "友好的な", invisible: "透明な", saddled: "鞍を付けた", poor: "かわいそうな",
-    // Polypiled: farlook tells how hurt a seen monster looks (pager.c mon_looks_hurt()).
-    uninjured: "無傷の", wounded: "負傷した", "badly wounded": "重傷の", "nearly dead": "瀕死の",
-    // Adjmonnam()/x_monnam() adjectives in the NetHack source ("The immobile jackal seems to flinch.").
-    immobile: "動けない", blind: "盲目の", blinded: "目のくらんだ", plain: "平凡な", beautiful: "美しい", angry: "怒った",
-    falling: "落ちてくる", hurtling: "飛んでくる", sleeping: "眠っている", "seemingly dead": "死んだように見える",
-  };
-  let name = match[2];
-  const modifiers: string[] = [];
-  for (;;) {
-    const modifier = new RegExp(`^(${Object.keys(adjectives).join("|")}) (.+)$`).exec(name);
-    if (!modifier) break;
-    modifiers.push(adjectives[modifier[1]]);
-    name = modifier[2];
-  }
+  const split = splitAdjectives(match[2]);
+  const name = split.name;
+  const modifiers = [split.modifiers];
   // minion.c: a god's servant ("the succubus of Set").
   const minion = /^(.+) of (.+)$/.exec(name);
   const deity = minion ? own(deityNames, minion[2]) ?? own(hallucinatedDeities, minion[2]) : undefined;
@@ -93,6 +111,12 @@ export function translateMonsterName(text: string, locale: SupportedLocale): str
   // Most ranks capitalize every word, but not "Medicus ossium".
   const firstCapital = name.charAt(0).toUpperCase() + name.slice(1);
   const rank = translated ?? (translatePlayerRank(firstCapital, "ja") !== firstCapital ? translatePlayerRank(firstCapital, "ja") : translatePlayerRank(rankName, "ja"));
-  if (rank === rankName) return text;
+  if (rank === rankName) {
+    // x_monnam(): a pet's own name after adjectives ("the invisible Fido") stays as named.
+    if (split.modifiers && /^[A-Z]\S*$/.test(name) && own(hallucinated, name) === undefined) {
+      return `${/^your /i.test(match[1]) ? "あなたの" : ""}${split.modifiers}${playerMonsterName(name)}`;
+    }
+    return text;
+  }
   return `${/^your /i.test(match[1]) ? "あなたの" : ""}${modifiers.join("")}${rank}`;
 }

@@ -10,6 +10,7 @@ import AnimatedDialog from "../../modals/AnimatedDialog";
 import { useI18n } from "../../../i18n";
 import { translateInventoryCategory, translateInventoryItem } from "../../../i18n/inventory-text";
 import { translateGameLocation } from "../../../i18n/game-location";
+import { translateDeathText } from "../../../i18n/report-text";
 import { translateScoreCharacterLine, translateScoreEventLabel, translateScoreText, translateScoreTimelineMeta } from "./score-i18n";
 import type * as React from "react";
 import type {
@@ -443,7 +444,7 @@ export function TopScoreDetailDialog({
                                 {translateScoreEventLabel(event.label, locale)}
                               </div>
                               <div className="nh3d-top-score-timeline-focus-card-summary">
-                                {event.summary}
+                                {event.kind === "death" ? translateDeathText(event.summary, locale) : event.summary}
                               </div>
                               {eventMeta ? (
                                 <div className="nh3d-top-score-timeline-focus-card-meta">

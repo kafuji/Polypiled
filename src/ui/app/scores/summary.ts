@@ -14,6 +14,7 @@ import {
   formatTopScoreInteger,
   formatTopScorePlayerName,
   formatTopScoreShortDateTime,
+  formatTopScoreDeath,
   formatTopScoreText,
   hasTopScoreDisplayValue,
   pushTopScoreMetric,
@@ -57,7 +58,7 @@ export function buildTopScoreOverviewRows(score: TopScoreRecord): Array<[string,
     topScoreStrings.overview.finalScore,
     topScoreStrings.points(formatTopScoreInteger(score.points)),
   );
-  pushTopScoreRow(rows, topScoreStrings.overview.causeOfEnd, formatTopScoreText(score.death));
+  pushTopScoreRow(rows, topScoreStrings.overview.causeOfEnd, formatTopScoreText(formatTopScoreDeath(score)));
   pushTopScoreRow(rows, topScoreStrings.overview.finalLocation, resolveTopScoreLocationLabel(score));
   pushTopScoreRow(rows, topScoreStrings.overview.turnsSurvived, formatTopScoreInteger(score.turns));
   pushTopScoreRow(rows, topScoreStrings.overview.realTime, formatTopScoreDuration(score.realtimeSeconds));
