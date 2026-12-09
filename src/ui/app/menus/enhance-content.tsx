@@ -48,6 +48,13 @@ export function renderEnhanceMenuContent(
             enhanceMenuData.maxedOutCount,
           )}
         </span>
+        {enhanceMenuData.restrictedCount > 0 ? (
+          <span className="nh3d-enhance-summary-chip is-restricted">
+            {translationStrings.enhanceMenu.summary.restricted(
+              enhanceMenuData.restrictedCount,
+            )}
+          </span>
+        ) : null}
       </div>
       {enhanceMenuData.legendLines.length > 0 ? (
         <div className="nh3d-enhance-legend">
@@ -113,7 +120,7 @@ export function renderEnhanceMenuContent(
                         <span className="nh3d-enhance-rank-arrow">{"->"}</span>
                         <span>{translateSkillName(entry.nextRank, locale)}</span>
                       </>
-                    ) : (
+                    ) : entry.availability === "restricted" ? null : (
                       <span className="nh3d-enhance-rank-max">
                         {translationStrings.enhanceMenu.maxLabel}
                       </span>
@@ -155,7 +162,7 @@ export function renderEnhanceMenuContent(
                         <span className="nh3d-enhance-rank-arrow">{"->"}</span>
                         <span>{translateSkillName(entry.nextRank, locale)}</span>
                       </>
-                    ) : (
+                    ) : entry.availability === "restricted" ? null : (
                       <span className="nh3d-enhance-rank-max">
                         {translationStrings.enhanceMenu.maxLabel}
                       </span>

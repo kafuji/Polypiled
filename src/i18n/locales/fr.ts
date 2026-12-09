@@ -561,6 +561,7 @@ export const fr = {
       needs_experience: "Exp/Empl.",
       needs_practice: "Pratique",
       maxed_out: "Max",
+      restricted: "Interdite",
     },
     summary: {
       available: (count: number) =>
@@ -570,6 +571,7 @@ export const fr = {
       practice: (count: number) =>
         `${count} necessite${count === 1 ? "" : "nt"} de la pratique`,
       maxed: (count: number) => `${count} au maximum`,
+      restricted: (count: number) => `${count} interdites`,
     },
     maxLabel: "Max",
     familyLabel: (rank: string) => `Famille : ${rank}`,

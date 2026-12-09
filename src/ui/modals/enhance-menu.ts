@@ -5,7 +5,9 @@ export type EnhanceSkillAvailability =
   | "available_now"
   | "needs_experience"
   | "needs_practice"
-  | "maxed_out";
+  | "maxed_out"
+  /** Polypiled: the role can't learn this weapon skill. */
+  | "restricted";
 
 export type EnhanceSkillEntry = {
   id: string;
@@ -36,6 +38,7 @@ export type EnhanceMenuData = {
   needsExperienceCount: number;
   needsPracticeCount: number;
   maxedOutCount: number;
+  restrictedCount: number;
 };
 
 const knownEnhanceCategoryTitles = new Set([
@@ -145,6 +148,8 @@ function resolveAvailabilityLabel(state: EnhanceSkillAvailability): string {
       return enhanceMenuStrings.availability.needs_experience;
     case "maxed_out":
       return enhanceMenuStrings.availability.maxed_out;
+    case "restricted":
+      return enhanceMenuStrings.availability.restricted;
     case "needs_practice":
     default:
       return enhanceMenuStrings.availability.needs_practice;
@@ -180,7 +185,7 @@ function resolveSlotCostForNextRank(
   currentRank: string,
   availability: EnhanceSkillAvailability,
 ): number | null {
-  if (availability === "maxed_out") {
+  if (availability === "maxed_out" || availability === "restricted") {
     return null;
   }
   const rankValue = skillRankValueByName[normalizeToken(currentRank)];
@@ -265,13 +270,16 @@ export function parseEnhanceMenu(
     const selectable = isMenuItemSelectable(menuItem);
     const availability: EnhanceSkillAvailability = selectable
       ? "available_now"
+      : normalizeToken(parsedRow.rank) === "restricted"
+        ? "restricted"
       : parsedRow.marker === "*"
         ? "needs_experience"
         : parsedRow.marker === "#"
           ? "maxed_out"
           : "needs_practice";
     const nextRank =
-      availability === "maxed_out" ? null : resolveNextRank(parsedRow.rank);
+      availability === "maxed_out" || availability === "restricted"
+        ? null : resolveNextRank(parsedRow.rank);
     const slotCostForNextRank = resolveSlotCostForNextRank(
       currentCategoryTitle,
       parsedRow.name,
@@ -327,6 +335,9 @@ export function parseEnhanceMenu(
   const maxedOutCount = entries.filter(
     (entry) => entry.availability === "maxed_out",
   ).length;
+  const restrictedCount = entries.filter(
+    (entry) => entry.availability === "restricted",
+  ).length;
 
   return {
     prompt,
@@ -337,5 +348,6 @@ export function parseEnhanceMenu(
     needsExperienceCount,
     needsPracticeCount,
     maxedOutCount,
+    restrictedCount,
   };
 }

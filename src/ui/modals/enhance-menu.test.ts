@@ -15,6 +15,9 @@ describe("parseEnhanceMenu", () => {
       ["Saber", "Unskilled", "Skilled"],
       ["Broadsword", "Restricted", "Basic"],
     ]);
-    expect(entries[2]?.availability).toBe("maxed_out");
+    expect(entries[2]?.availability).toBe("restricted");
+    expect(entries[2]?.nextRank).toBeNull();
+    expect(data?.restrictedCount).toBe(1);
+    expect(data?.maxedOutCount).toBe(0);
   });
 });
