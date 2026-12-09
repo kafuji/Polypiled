@@ -4,7 +4,7 @@ import type { SupportedLocale } from "./core";
 // continue to use the original runtime values.
 const skills: Readonly<Record<string, string>> = {
   "fighting skills": "戦闘技能", "weapon skills": "武器技能", "spellcasting skills": "魔法技能", "current skills:": "現在の技能：",
-  "unskilled": "未熟練", "basic": "基本", "skilled": "熟練", "expert": "専門家", "master": "達人", "grand master": "大達人",
+  "restricted": "制限", "unskilled": "未熟練", "basic": "基本", "skilled": "熟練", "expert": "専門家", "master": "達人", "grand master": "大達人",
   "bare handed combat": "素手格闘", "bare-handed combat": "素手格闘", "martial arts": "武術", "two weapon combat": "二刀流", "two-weapon combat": "二刀流", "riding": "乗馬",
   "dagger": "ダガー", "knife": "ナイフ", "axe": "斧", "pick-axe": "つるはし", "short sword": "ショートソード", "broad sword": "幅広の剣", "broadsword": "幅広の剣", "long sword": "ロングソード", "two-handed sword": "両手剣", "scimitar": "三日月刀", "saber": "サーベル", "club": "こん棒", "mace": "メイス", "morning star": "モーニングスター", "flail": "フレイル", "hammer": "ハンマー", "quarterstaff": "六尺棒", "polearms": "長柄武器", "spear": "槍", "javelin": "投げ槍", "trident": "三叉槍", "lance": "ランス", "bow": "弓", "sling": "投石器", "crossbow": "クロスボウ", "dart": "投げ矢", "shuriken": "手裏剣", "boomerang": "ブーメラン", "whip": "むち", "unicorn horn": "ユニコーンの角",
   "attack spells": "攻撃魔法", "healing spells": "回復魔法", "divination spells": "探知魔法", "enchantment spells": "付呪魔法", "clerical spells": "聖職魔法", "escape spells": "脱出魔法", "matter spells": "物質魔法",

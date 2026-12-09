@@ -9256,6 +9256,12 @@ button.nh3d-technique-row {
     color: #f2dcff;
     background: rgba(61, 34, 79, 0.52);
   }
+
+  &.is-restricted {
+    border-color: rgba(128, 128, 140, 0.55);
+    color: #c4c8d0;
+    background: rgba(40, 42, 50, 0.56);
+  }
 }
 
 .nh3d-enhance-legend {
@@ -9341,6 +9347,11 @@ button.nh3d-technique-row {
   &.is-maxed_out {
     border-color: rgba(181, 140, 214, 0.56);
   }
+
+  &.is-restricted {
+    border-color: rgba(120, 122, 132, 0.4);
+    opacity: 0.6;
+  }
 }
 
 .nh3d-enhance-skill-head {
@@ -9410,6 +9421,12 @@ button.nh3d-technique-row {
   border-color: rgba(128, 174, 223, 0.56);
   background: rgba(24, 46, 73, 0.66);
   color: #d8ebff;
+}
+
+.nh3d-enhance-skill-card.is-restricted .nh3d-enhance-state-chip {
+  border-color: rgba(128, 128, 140, 0.55);
+  background: rgba(40, 42, 50, 0.64);
+  color: #c4c8d0;
 }
 
 .nh3d-enhance-skill-card.is-maxed_out .nh3d-enhance-state-chip {

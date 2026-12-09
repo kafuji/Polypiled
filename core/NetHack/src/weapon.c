@@ -1215,13 +1215,16 @@ effective_weapon_skill(int skill)
     return max(own, fam);
 }
 
-/* whether #enhance lists a skill: a restricted weapon is listed when
-   its family lets it be used at Basic */
+/* whether #enhance lists a skill.
+   Polypiled: every weapon skill is listed, restricted ones included,
+   so the player can see the whole set; other restricted skills stay
+   hidden */
 staticfn boolean
 skill_listed(int skill)
 {
     return (boolean) (!P_RESTRICTED(skill)
-                      || family_weapon_skill(skill) > P_ISRESTRICTED);
+                      || (skill >= P_FIRST_WEAPON
+                          && skill <= P_LAST_WEAPON));
 }
 
 const char *
