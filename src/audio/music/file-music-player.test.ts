@@ -118,3 +118,70 @@ describe("FileMusicPlayer.playOnce", () => {
     player.dispose();
   });
 });
+
+class TrackedAudio extends FakeAudio {
+  static all: TrackedAudio[] = [];
+  paused = true;
+  currentTime = 0;
+  duration = 200;
+  loop = false;
+  preload = "";
+  constructor() {
+    super();
+    TrackedAudio.all.push(this);
+  }
+  play = async () => {
+    this.paused = false;
+    return undefined;
+  };
+  pause = () => {
+    this.paused = true;
+    return undefined;
+  };
+}
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const playingSources = () => TrackedAudio.all.filter((audio) => !audio.paused).map((audio) => audio.src);
+
+describe("FileMusicPlayer region tracks", () => {
+  const calm = ["dungeon", "gehennom", "sanctum"].map((id): MusicTrack => ({ ...track, id, path: `${id}.mp3` }));
+  const combat = [{ ...track, id: "combat", path: "combat.mp3" }];
+
+  beforeEach(() => {
+    TrackedAudio.all = [];
+    vi.stubGlobal("window", { AudioContext: FakeContext });
+    vi.stubGlobal("Audio", TrackedAudio);
+    vi.stubGlobal("fetch", async (path: string) => {
+      await sleep(10);
+      return { ok: true, blob: async () => path };
+    });
+    vi.stubGlobal("URL", { createObjectURL: (blob: string) => blob, revokeObjectURL: () => undefined });
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("plays the region's track when the region arrives while the first track loads", async () => {
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    const player = new FileMusicPlayer({ calm, combat, danger: [] }, (path) => path);
+    player.setMood("calm");
+    player.setTrackPreference({ calm: ["sanctum"] });
+    await vi.waitFor(() => expect(playingSources()).toEqual(["sanctum.mp3"]));
+    player.dispose();
+    vi.restoreAllMocks();
+  });
+
+  it("switches a mood that kept its deck to the new region's track", async () => {
+    const player = new FileMusicPlayer({ calm, combat, danger: [] }, (path) => path);
+    player.setTrackPreference({ calm: ["gehennom"] });
+    player.setMood("calm");
+    await vi.waitFor(() => expect(playingSources()).toEqual(["gehennom.mp3"]));
+    // A short fight on the stairs down: calm comes back before it finished fading out.
+    player.setMood("combat");
+    player.setTrackPreference({ calm: ["sanctum"] });
+    player.setMood("calm");
+    await vi.waitFor(() => expect(playingSources()).toContain("sanctum.mp3"));
+    player.dispose();
+  });
+});
