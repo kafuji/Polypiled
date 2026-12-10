@@ -370,50 +370,6 @@
   50% { box-shadow: 0 0 18px rgba(255, 210, 90, 0.95); }
 }
 
-/* ---- Held search ---------------------------------------------------- */
-
-.nh3d-hud-search-ring {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, 40px);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  color: #d9ecff;
-  text-shadow: 0 1px 3px #000;
-}
-
-.nh3d-hud-search-ring svg {
-  transform: rotate(-90deg);
-}
-
-.nh3d-hud-search-ring-track {
-  fill: rgba(0, 0, 0, 0.35);
-  stroke: rgba(255, 255, 255, 0.18);
-  stroke-width: 5;
-}
-
-.nh3d-hud-search-ring-fill {
-  fill: none;
-  stroke: #8fd0ff;
-  stroke-width: 5;
-  stroke-linecap: round;
-  transition: stroke-dasharray 90ms linear;
-}
-
-.nh3d-hud-search-ring-count {
-  position: absolute;
-  top: 20px;
-  font-weight: bold;
-  font-size: 18px;
-}
-
-.nh3d-hud-search-ring-label {
-  font-size: 12px;
-  margin-top: 2px;
-}
-
 @media (prefers-reduced-motion: reduce) {
   .nh3d-hud-notice,
   .nh3d-hud-title-card,

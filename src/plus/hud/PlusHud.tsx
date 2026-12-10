@@ -32,8 +32,8 @@ const hudText = plusStrings.hud;
 /**
  * Polypiled: the screen-space HUD layer. The centre feed (every message
  * once; important ones as banners), level title cards and achievements in
- * the top lane, the low-HP pulse, the level-up burst and the ring shown
- * while searching with `s` held. The right column under the minimap holds
+ * the top lane, the low-HP pulse, and the level-up burst.
+ * The right column under the minimap holds
  * the map and log buttons, the skill and altar buttons and condition
  * notices; the bottom lane a first-time hint and why travel stopped. Each
  * of those can be turned off in the options.
@@ -73,7 +73,6 @@ function PlusHudLayer(props: PlusHudProps) {
       {options.hudConditionNotices ? (
         <ConditionNotices badges={props.playerStatusBadges} bannersShown={options.hudMessageBanners} />
       ) : null}
-      <HeldSearchRing />
       <AutopickupRulesSync />
       <ClientActionKeys paused={props.hidden} />
       <AtlasOwnerSync name={props.playerStats.name} />
@@ -299,34 +298,6 @@ function EnhanceNotice({ shown }: { readonly shown: boolean }) {
       <span aria-hidden="true">⚔</span>
       {" "}{hudText.enhance.label}
     </button>
-  );
-}
-
-// ---------------------------------------------------------------------------
-
-function HeldSearchRing() {
-  const heldSearch = useHudStore((state) => state.heldSearch);
-  const { locale } = useI18n();
-  if (!heldSearch) return null;
-  const turn = heldSearch.count % 10;
-  const progress = turn === 0 && heldSearch.count > 0 ? 1 : turn / 10;
-  const radius = 26;
-  const circumference = 2 * Math.PI * radius;
-  return (
-    <div className="nh3d-hud-search-ring" aria-live="polite">
-      <svg viewBox="0 0 64 64" width="64" height="64" aria-hidden="true">
-        <circle className="nh3d-hud-search-ring-track" cx="32" cy="32" r={radius} />
-        <circle
-          className="nh3d-hud-search-ring-fill"
-          cx="32"
-          cy="32"
-          r={radius}
-          strokeDasharray={`${circumference * progress} ${circumference}`}
-        />
-      </svg>
-      <div className="nh3d-hud-search-ring-count">{heldSearch.count}</div>
-      <div className="nh3d-hud-search-ring-label">{hudText.searching}</div>
-    </div>
   );
 }
 

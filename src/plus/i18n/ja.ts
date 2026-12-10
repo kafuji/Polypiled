@@ -35,7 +35,6 @@ const jaPlusTranslations: LocaleOverrides<TranslationDictionary> = {
         label: "技能を上げられます",
         title: "#enhance で技能を上げる",
       },
-      searching: "探索中",
       altar: {
         procedure: "祭壇で BUC を確かめる",
         button: (count: number) => `未確認の ${count} 品を祭壇で調べる`,

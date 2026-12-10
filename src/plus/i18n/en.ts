@@ -529,7 +529,6 @@ export const plusEn = {
       label: "Skills can be advanced",
       title: "Advance skills with #enhance",
     },
-    searching: "Searching",
     altar: {
       procedure: "Check blessings at the altar",
       button: (count: number) => `Drop ${count} unknown item${count === 1 ? "" : "s"} on the altar and pick them up`,
