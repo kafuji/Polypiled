@@ -72,11 +72,8 @@ interface HudStore {
   knowledge: HudKnowledgeSummary | null;
   /** Bumped when a new game starts, so per-game memory resets. */
   gameSerial: number;
-  /** Search repetitions while `s` is held; null when not searching. */
-  heldSearch: { count: number; startedAt: number } | null;
   setKnowledge: (summary: HudKnowledgeSummary | null) => void;
   bumpGameSerial: () => void;
-  setHeldSearch: (state: { count: number; startedAt: number } | null) => void;
   stopReason: HudStopReason | null;
   setStopReason: (reason: HudStopReason | null) => void;
   /** A rank title just earned (journal achievement), for the level-up burst; performance.now() ms. */
@@ -87,10 +84,8 @@ interface HudStore {
 export const useHudStore = create<HudStore>((set) => ({
   knowledge: null,
   gameSerial: 0,
-  heldSearch: null,
   setKnowledge: (knowledge) => set({ knowledge }),
   bumpGameSerial: () => set((state) => ({ gameSerial: state.gameSerial + 1, knowledge: null, rankTitle: null, stopReason: null })),
-  setHeldSearch: (heldSearch) => set({ heldSearch }),
   stopReason: null,
   setStopReason: (stopReason) => set({ stopReason }),
   rankTitle: null,

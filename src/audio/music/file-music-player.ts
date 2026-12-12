@@ -28,6 +28,8 @@ type MoodChannel = {
   resumeOffsets: Map<string, number>;
   pauseTimer: ReturnType<typeof setTimeout> | null;
   crossfadeEndsAt: number;
+  /** A crossfade is waiting for its track to load. */
+  switching: boolean;
 };
 
 /**
@@ -82,22 +84,16 @@ export class FileMusicPlayer implements BackgroundMusicPlayer {
   /**
    * Restricts each mood's playlist to the preferred tracks (moods without a
    * preference use the whole library). If the active mood is playing a track
-   * that is no longer preferred, crossfade.
+   * that is no longer preferred, crossfade. Other moods catch up when they
+   * play again (enterMood), and a track still loading when the preference
+   * changes is caught by the monitor.
    */
   setTrackPreference(preference: TrackPreference): void {
     this.preference = { ...preference };
     for (const channel of this.channels.values()) {
-      const playlist = this.playlist(channel.mood);
       const deck = channel.deck;
-      if (deck && channel.mood === this.currentMood && playlist[0] && deck.track.id !== playlist[0].id) {
-        channel.trackIndex = 0;
-        channel.resumeOffsets.delete(deck.track.id);
-        void this.crossfadeTo(channel, playlist[0], TRACK_SWITCH_CROSSFADE_SEC);
-      } else if (!deck) {
-        channel.trackIndex = 0;
-      } else {
-        channel.trackIndex = Math.max(0, playlist.findIndex((track) => track.id === deck.track.id));
-      }
+      channel.trackIndex = deck ? Math.max(0, this.playlistIndex(channel.mood, deck.track)) : 0;
+      if (channel.mood === this.currentMood) this.followPreference(channel);
     }
   }
 
@@ -330,6 +326,7 @@ export class FileMusicPlayer implements BackgroundMusicPlayer {
         resumeOffsets: new Map(),
         pauseTimer: null,
         crossfadeEndsAt: 0,
+        switching: false,
       };
       this.channels.set(mood, channel);
     }
@@ -348,7 +345,12 @@ export class FileMusicPlayer implements BackgroundMusicPlayer {
       channel.pauseTimer = null;
     }
     if (!channel.deck) {
-      const deck = await this.acquireStartableDeck(channel);
+      let deck = await this.acquireStartableDeck(channel);
+      // The region may have changed while the track loaded.
+      for (let retry = 0; deck && retry < 3 && this.playlistIndex(mood, deck.track) < 0; retry += 1) {
+        channel.trackIndex = 0;
+        deck = await this.acquireStartableDeck(channel);
+      }
       if (this.currentMood !== mood || this.disposed) return;
       if (!deck) {
         this.useFallback(mood);
@@ -367,7 +369,25 @@ export class FileMusicPlayer implements BackgroundMusicPlayer {
     channel.bus.gain.cancelScheduledValues(now);
     channel.bus.gain.setValueAtTime(channel.bus.gain.value, now);
     channel.bus.gain.linearRampToValueAtTime(1, now + moodFadeInSec[mood]);
+    // Back on a mood that kept its deck (a quick return while fading out):
+    // the region may have changed since it last played.
+    this.followPreference(channel);
     this.ensureMonitor();
+  }
+
+  /** Index of the track in the mood's playlist, -1 when it is not on it. */
+  private playlistIndex(mood: MusicMood, track: MusicTrack): number {
+    return this.playlist(mood).findIndex((entry) => entry.id === track.id);
+  }
+
+  /** Crossfades the channel to its playlist when its track is no longer on it (the region changed). */
+  private followPreference(channel: MoodChannel): void {
+    const deck = channel.deck;
+    const first = this.playlist(channel.mood)[0];
+    if (!deck || channel.switching || !first || this.playlistIndex(channel.mood, deck.track) >= 0) return;
+    channel.trackIndex = 0;
+    channel.resumeOffsets.delete(deck.track.id);
+    void this.crossfadeTo(channel, first, TRACK_SWITCH_CROSSFADE_SEC);
   }
 
   private useFallback(mood: MusicMood): void {
@@ -463,7 +483,10 @@ export class FileMusicPlayer implements BackgroundMusicPlayer {
       channel.outgoing.element.pause();
       channel.outgoing = null;
     }
-    if (channel.outgoing) return;
+    if (channel.outgoing || channel.switching) return;
+    // A region change that came while a crossfade was loading.
+    this.followPreference(channel);
+    if (channel.switching) return;
     const deck = channel.deck;
     const duration = deck.element.duration;
     if (!Number.isFinite(duration) || duration <= 0 || deck.element.paused) return;
@@ -486,7 +509,13 @@ export class FileMusicPlayer implements BackgroundMusicPlayer {
 
   private async crossfadeTo(channel: MoodChannel, track: MusicTrack, seconds: number): Promise<void> {
     const old = channel.deck;
-    const next = await this.acquireDeck(track, channel, old);
+    channel.switching = true;
+    let next: Deck | null;
+    try {
+      next = await this.acquireDeck(track, channel, old);
+    } finally {
+      channel.switching = false;
+    }
     const context = this.context;
     if (!context || !old || channel.deck !== old) return;
     if (!next) {
