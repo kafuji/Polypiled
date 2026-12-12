@@ -432,6 +432,9 @@ export const esOverrides = {
             "magic-cast": "elenco magico",
             "magic-heal": "curaci\u00F3n m\u00E1gica",
             "magic-buff": "Mejora m\u00E1gica",
+            "player-hurt": "Jugador herido",
+            "magic-resist": "Magia resistida",
+            "equip-item": "Equipar / desequipar",
         },
     },
     characterSheet: {

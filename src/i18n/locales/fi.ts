@@ -440,6 +440,9 @@ export const fiOverrides: LocaleOverrides<TranslationDictionary> = {
       "magic-cast": "Taian loitsu",
       "magic-heal": "Taikaparannus",
       "magic-buff": "Taikavahvistus",
+      "player-hurt": "Pelaaja haavoittuu",
+      "magic-resist": "Taika torjuttu",
+      "equip-item": "Varusteen pukeminen/riisuminen",
     },
   },
   characterSheet: {

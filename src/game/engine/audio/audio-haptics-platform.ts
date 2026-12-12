@@ -1,5 +1,9 @@
 import { KnowledgeTerrain } from "../../../runtime/knowledge";
-import { playGroundStep, type GroundKind } from "../../../plus/audio/procedural-ambience";
+import {
+  playGroundStep,
+  preloadPlaceAudioAssets,
+  type GroundKind,
+} from "../../../plus/audio/procedural-ambience";
 import type { PlayerKnowledge } from "../world/player-knowledge";
 import { Capacitor } from "@capacitor/core";
 import { Haptics } from "@capacitor/haptics";
@@ -117,6 +121,9 @@ export class AudioHapticsPlatform {
 
   async prepareAudioForLoading(): Promise<void> {
     if (!this.dependencies.engineState.clientOptions.soundEnabled || this.dependencies.engineState.disposed) return;
+    this.messageSoundHooks.withAudioContext?.((context) => {
+      void preloadPlaceAudioAssets(context);
+    });
     await Promise.all([this.initializeFmodRuntime(), this.messageSoundHooks.preload()]).catch(error => {
       console.warn("Audio preload failed; gameplay will continue and retry sounds on demand.", error);
     });

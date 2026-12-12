@@ -43,7 +43,8 @@ This is a living steering doc. Update it whenever architecture, file ownership, 
 - `src/game/vulture/legacy-tile-identities.ts`: fixed table from a 3.6.7 tile index to the monster, object or map symbol on it. Vulture names its images after NetHack 3.6 identities, so a 5.0 tile is translated to its 3.6.7 tile and looked up here. The table was derived once from data that is no longer in the repository and does not change with the core.
 - `src/audio/index.ts`: public audio barrel.
 - `src/audio/FmodRuntime.ts`: FMOD runtime bootstrap and wrapper.
-- `src/audio/sound-pack-storage.ts`: sound-pack persistence.
+- `src/audio/sound-pack-storage.ts`: sound-pack persistence and bundled default archive (`public/soundpacks/Default.soundpack.zip`).
+- `src/plus/audio/procedural-ambience.ts`: ground-specific footsteps and level-message ambience loops (`public/assets/audio/{footsteps,ambience}/*.mp3`, with Web Audio synthesis fallback).
 - `src/runtime/index.ts`: public runtime barrel.
 - `src/runtime/LocalNetHackRuntime.ts`: public runtime facade and ordered startup, callback dispatch, event emission, and shutdown coordination.
 - `src/runtime/local/`: state-owning runtime subsystems with explicit peer dependencies; `create-runtime-systems.ts` assembles them and `runtime-coordinator.ts` defines their root-operation contract.

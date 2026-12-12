@@ -14,12 +14,12 @@ const soundEffectStrings = getTranslationStrings().soundEffects.byKey;
 export const nh3dSoundEffectDefinitions = [
   { key: "player-walk", label: soundEffectStrings["player-walk"] },
   { key: "hit", label: soundEffectStrings.hit },
+  { key: "player-hurt", label: soundEffectStrings["player-hurt"] },
   { key: "monster-killed", label: soundEffectStrings["monster-killed"] },
   {
     key: "monster-killed-other",
     label: soundEffectStrings["monster-killed-other"],
   },
-  // { key: "player-hurt", label: "Player hurt" },
   {
     key: "missed-attack",
     label: soundEffectStrings["missed-attack"],
@@ -56,7 +56,7 @@ export const nh3dSoundEffectDefinitions = [
   {
     key: "door-resists",
     label: soundEffectStrings["door-resists"],
-    messageLogKeywords: ["The door resists!"],
+    messageLogKeywords: ["The door resists!", "This door is locked."],
   },
   {
     key: "door-distant",
@@ -140,7 +140,11 @@ export const nh3dSoundEffectDefinitions = [
   {
     key: "unlock",
     label: soundEffectStrings.unlock,
-    messageLogKeywords: ["unlock"],
+    messageLogKeywords: [
+      "unlock",
+      /^You lock\b/i,
+      /^You succeed in disarming the trap\b/i,
+    ],
   },
   {
     key: "boulder-push",
@@ -173,25 +177,53 @@ export const nh3dSoundEffectDefinitions = [
     key: "searching",
     label: soundEffectStrings.searching,
     messageLogKeywords: [
-      /\byou find\b.*\b(?:hidden|secret|trap|door)\b/i,
-      /\byou pick up\b.*\bgold\b/i,
+      /\byou (?:reveal|detect) (?:a |an |\d+ )?(?:hidden|unseen)/i,
+      /\byou find (?:a |an )?(?:pit|spiked pit|hole|trap door|dart trap|arrow trap|bear trap|sleeping gas trap|land mine|rolling boulder trap|web|squeaky board|teleport trap|level teleporter|anti-magic field|polymorph trap|magic portal|rust trap|fire trap)\b/i,
+      /^You don't find anything\.$/i,
     ],
   },
   {
     key: "magic-cast",
     label: soundEffectStrings["magic-cast"],
-    messageLogKeywords: ["you cast"],
+    messageLogKeywords: [
+      "you cast",
+      /^The magical energy is released!/i,
+      /^You fail to cast the spell/i,
+      /\byou (?:sense|detect) (?:the (?:presence|absence)|your surroundings|monsters)\b/i,
+    ],
   },
   {
     key: "magic-heal",
     label: soundEffectStrings["magic-heal"],
-    messageLogKeywords: ["you feel better"],
+    messageLogKeywords: [
+      "you feel better",
+      "you feel much better",
+      /\byour (?:wounds|skin) heal/i,
+      /\byou feel (?:much )?healthier\b/i,
+    ],
   },
   {
     key: "magic-buff",
     label: soundEffectStrings["magic-buff"],
     messageLogKeywords: [
-      /\byou feel (?:stronger|faster|more agile|wiser|tougher|powerful)\b/i,
+      /\byou feel (?:stronger|faster|more agile|wiser|tougher|powerful|protected|nimble)\b/i,
+      /^You speed up\b/i,
+    ],
+  },
+  {
+    key: "magic-resist",
+    label: soundEffectStrings["magic-resist"],
+    messageLogKeywords: [
+      /^(?!The door resists!)(?:The |A )?.+\bresists\.$/i,
+      /\byou are unaffected!/i,
+    ],
+  },
+  {
+    key: "equip-item",
+    label: soundEffectStrings["equip-item"],
+    messageLogKeywords: [
+      /^You (?:are now wearing|wield |were wearing|finish (?:putting on|dressing|taking off|removing))\b/i,
+      /^You are (?:no longer )?(?:empty[- ]handed|wielding either weapon)\b/i,
     ],
   },
   // Event sounds (Polypiled). Upstream listed several of these
@@ -1904,27 +1936,24 @@ export async function saveNh3dSoundPackToIndexedDb(
       }
 
       if (existingPack.isDefault) {
-        for (const existingEntry of existingEntries) {
-          if (existingEntry.source !== "user") {
-            continue;
-          }
-          const existingPath = normalizeWhitespace(existingEntry.path || "");
-          if (!existingPath) {
-            continue;
-          }
-          await idbRequestToPromise(fileStore.delete(existingPath));
-        }
-        const baseIncoming =
-          incomingEntries.find(
-            (entry) => entry.id === nh3dBaseSoundVariationId,
-          ) ?? incomingEntries[0];
-        nextSounds[soundKey] = {
-          ...fallbackDefault,
-          enabled: Boolean(baseIncoming?.enabled),
-          volume: clampUnit(baseIncoming?.volume, fallbackDefault.volume),
-          attribution: fallbackDefault.attribution,
-          variations: [],
-        };
+        const incomingById = new Map(
+          incomingEntries.map((entry) => [entry.id, entry]),
+        );
+        const preservedEntries = existingEntries.map((existingEntry) => {
+          const incomingMatch = incomingById.get(existingEntry.id);
+          return {
+            ...existingEntry,
+            enabled: incomingMatch
+              ? Boolean(incomingMatch.enabled)
+              : existingEntry.enabled,
+            volume: clampUnit(incomingMatch?.volume, existingEntry.volume),
+          };
+        });
+        nextSounds[soundKey] = soundAssignmentFromVariations(
+          soundKey,
+          preservedEntries,
+          fallbackDefault,
+        );
         continue;
       }
 

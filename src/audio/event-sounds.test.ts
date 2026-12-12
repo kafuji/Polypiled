@@ -15,6 +15,25 @@ describe("event sound triggers", () => {
     ["You feel a wrenching sensation.", "teleport"],
     ["You begin praying to Odin.", "prayer"],
     ["\"Hello, Agent!  Welcome to Asidonhopo's general store!\"", "shop-bell"],
+    ["The door resists!", "door-resists"],
+    ["This door is locked.", "door-resists"],
+    ["You try to move the boulder, but in vain.", "boulder-blocked"],
+    ["You don't find anything.", "searching"],
+    ["You find a bear trap.", "searching"],
+    ["You reveal a hidden monster!", "searching"],
+    ["The magical energy is released!", "magic-cast"],
+    ["You fail to cast the spell correctly.", "magic-cast"],
+    ["You sense the presence of monsters.", "magic-cast"],
+    ["You feel much better.", "magic-heal"],
+    ["Your wounds heal.", "magic-heal"],
+    ["You speed up.", "magic-buff"],
+    ["You feel protected.", "magic-buff"],
+    ["The hill orc resists.", "magic-resist"],
+    ["You are unaffected!", "magic-resist"],
+    ["You are now wearing a +1 elven mithril-coat.", "equip-item"],
+    ["You wield a long sword in your bare hands.", "equip-item"],
+    ["You finish taking off your helmet.", "equip-item"],
+    ["You succeed in disarming the trap.  The chest is still locked.", "unlock"],
   ])("%s -> %s", (message, key) => {
     expect(resolveNh3dMessageLogSoundEffectKeys(message)).toContain(key);
   });
@@ -22,10 +41,12 @@ describe("event sound triggers", () => {
   it("does not fire on unrelated messages", () => {
     for (const message of ["You hit the jackal!", "You see here a scroll labeled FOO.", "The door opens."]) {
       const keys = resolveNh3dMessageLogSoundEffectKeys(message);
-      for (const key of ["explosion", "zap-ray", "potion-shatter", "scroll-read", "trap-triggered", "teleport", "shop-bell"]) {
+      for (const key of ["explosion", "zap-ray", "potion-shatter", "scroll-read", "trap-triggered", "teleport", "shop-bell", "magic-resist", "equip-item"]) {
         expect(keys).not.toContain(key);
       }
     }
+    expect(resolveNh3dMessageLogSoundEffectKeys("The door resists!")).not.toContain("magic-resist");
+    expect(resolveNh3dMessageLogSoundEffectKeys("You are already wearing that!")).not.toContain("equip-item");
   });
 
   it("maps every synth key to a builtin synth source", () => {

@@ -448,6 +448,9 @@ export const ko = {
       "magic-cast": "마법 시전",
       "magic-heal": "마법 치유",
       "magic-buff": "마법 강화",
+      "player-hurt": "플레이어 피격",
+      "magic-resist": "마법 저항",
+      "equip-item": "장비 착용 / 해제",
     },
   },
   characterSheet: {

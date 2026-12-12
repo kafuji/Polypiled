@@ -468,6 +468,9 @@ export const fr = {
       "magic-cast": "Sort lance",
       "magic-heal": "Soin magique",
       "magic-buff": "Amelioration magique",
+      "player-hurt": "Joueur bless\u00e9",
+      "magic-resist": "Magie r\u00e9sist\u00e9e",
+      "equip-item": "\u00c9quiper / d\u00e9s\u00e9quiper",
     },
   },
   characterSheet: {

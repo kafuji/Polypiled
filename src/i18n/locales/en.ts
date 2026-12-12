@@ -450,6 +450,9 @@ export const en = {
       "teleport": "Teleport",
       "prayer": "Prayer",
       "shop-bell": "Shop bell",
+      "player-hurt": "Player hurt",
+      "magic-resist": "Magic resisted",
+      "equip-item": "Equip / unequip item",
     },
   },
   characterSheet: {

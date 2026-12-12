@@ -391,6 +391,7 @@ export const jaOverrides: LocaleOverrides<TranslationDictionary> = {
       "monster-killed": "モンスター撃破（プレイヤー）",
       "monster-killed-other": "モンスター撃破（その他）",
       "missed-attack": "攻撃失敗",
+      "thrown-weapon": "投擲武器",
       "door-opens": "扉が開く",
       "door-closes": "扉が閉まる",
       "door-kick": "扉を蹴る",
@@ -437,6 +438,9 @@ export const jaOverrides: LocaleOverrides<TranslationDictionary> = {
       "teleport": "テレポート",
       "prayer": "祈り",
       "shop-bell": "店のベル",
+      "player-hurt": "プレイヤー被弾",
+      "magic-resist": "魔法抵抗",
+      "equip-item": "装備着脱",
     },
   },
   characterSheet: {

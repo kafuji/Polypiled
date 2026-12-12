@@ -268,6 +268,9 @@ export const zhCnOverrides = {
       "magic-cast": "施法",
       "magic-heal": "治疗魔法",
       "magic-buff": "增益魔法",
+      "player-hurt": "玩家受伤",
+      "magic-resist": "魔法抗性",
+      "equip-item": "穿戴 / 卸下装备",
     },
   },
   characterSheet: {

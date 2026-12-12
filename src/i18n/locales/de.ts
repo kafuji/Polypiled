@@ -443,6 +443,9 @@ export const deOverrides: LocaleOverrides<TranslationDictionary> = {
       "magic-cast": "Magie wirken",
       "magic-heal": "Magische Heilung",
       "magic-buff": "Magische Verst\u00e4rkung",
+      "player-hurt": "Spieler verletzt",
+      "magic-resist": "Magie widerstanden",
+      "equip-item": "Ausr\u00fcstung an-/ablegen",
     },
   },
   characterSheet: {

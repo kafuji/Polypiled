@@ -1,15 +1,192 @@
 /**
- * Polypiled: procedural sound for the place (no audio assets).
+ * Polypiled: place audio (footsteps by ground + dungeon ambience loops).
  *
- * a. Footsteps by ground (4-a): a short synthesized step whose body depends
- *    on what the hero walks on: stone, packed dirt, gravel, wood, water, ice.
- * b. Ambience from level messages (4-b): when the game says "You hear
- *    bubbling water." or "You hear a low buzzing.", a quiet loop of that
- *    sound plays until the hero leaves the level. It has no direction, as
- *    the message gives none.
+ * Plays high-quality pre-generated audio assets under `assets/audio/` when
+ * available, and seamlessly falls back to procedural Web Audio synthesis
+ * before assets finish decoding or in offline/test environments.
  */
 
 export type GroundKind = "stone" | "dirt" | "gravel" | "wood" | "water" | "ice" | "soft";
+
+const GROUND_KINDS: readonly GroundKind[] = [
+  "stone",
+  "dirt",
+  "gravel",
+  "wood",
+  "water",
+  "ice",
+  "soft",
+];
+const FOOTSTEP_VARIATIONS_PER_GROUND = 3;
+
+function resolvePlaceAudioUrl(relativePath: string): string {
+  const normalized = String(relativePath || "").replace(/^\/+/, "");
+  const rawBase =
+    (import.meta as { env?: { BASE_URL?: string } }).env?.BASE_URL ?? "/";
+  const base = rawBase && rawBase.trim() ? rawBase.trim() : "/";
+  const normalizedBase = base.endsWith("/") ? base : `${base}/`;
+  if (typeof window === "undefined" || !window.location?.href) {
+    return `${normalizedBase}${normalized}`;
+  }
+  return new URL(normalized, new URL(normalizedBase, window.location.href)).toString();
+}
+
+const decodedPlaceAudioCache = new WeakMap<
+  BaseAudioContext,
+  Map<string, Promise<AudioBuffer | null>>
+>();
+
+function getContextAudioCache(
+  context: BaseAudioContext,
+): Map<string, Promise<AudioBuffer | null>> {
+  let cache = decodedPlaceAudioCache.get(context);
+  if (!cache) {
+    cache = new Map();
+    decodedPlaceAudioCache.set(context, cache);
+  }
+  return cache;
+}
+
+const resolvedPlaceBufferByContext = new WeakMap<
+  BaseAudioContext,
+  Map<string, AudioBuffer>
+>();
+
+function getResolvedBufferMap(
+  context: BaseAudioContext,
+): Map<string, AudioBuffer> {
+  let map = resolvedPlaceBufferByContext.get(context);
+  if (!map) {
+    map = new Map();
+    resolvedPlaceBufferByContext.set(context, map);
+  }
+  return map;
+}
+
+function loadPlaceAudioBuffer(
+  context: BaseAudioContext,
+  relativePath: string,
+): Promise<AudioBuffer | null> {
+  const cache = getContextAudioCache(context);
+  const existing = cache.get(relativePath);
+  if (existing) {
+    return existing;
+  }
+  const promise = (async () => {
+    if (
+      typeof fetch !== "function" ||
+      typeof context.decodeAudioData !== "function"
+    ) {
+      return null;
+    }
+    try {
+      const response = await fetch(resolvePlaceAudioUrl(relativePath), {
+        credentials: "same-origin",
+        cache: "no-cache",
+      });
+      if (!response.ok) {
+        return null;
+      }
+      const bytes = await response.arrayBuffer();
+      const buffer = await context.decodeAudioData(bytes.slice(0));
+      if (buffer) {
+        getResolvedBufferMap(context).set(relativePath, buffer);
+      }
+      return buffer ?? null;
+    } catch {
+      return null;
+    }
+  })();
+  cache.set(relativePath, promise);
+  return promise;
+}
+
+const lastFootstepVariationByGround = new Map<GroundKind, number>();
+
+function getFootstepAssetPath(ground: GroundKind, variation: number): string {
+  return `assets/audio/footsteps/${ground}-${variation}.mp3`;
+}
+
+/** Preload footstep and ambience assets for the given audio context. */
+export async function preloadPlaceAudioAssets(
+  context: BaseAudioContext,
+): Promise<void> {
+  if (
+    typeof fetch !== "function" ||
+    typeof context.decodeAudioData !== "function"
+  ) {
+    return;
+  }
+  const paths: string[] = [];
+  for (const ground of GROUND_KINDS) {
+    for (let i = 1; i <= FOOTSTEP_VARIATIONS_PER_GROUND; i += 1) {
+      paths.push(getFootstepAssetPath(ground, i));
+    }
+  }
+  for (const [, kind] of ambienceRules) {
+    const path = `assets/audio/ambience/${kind}.mp3`;
+    if (!paths.includes(path)) {
+      paths.push(path);
+    }
+  }
+  let idx = 0;
+  await Promise.all(
+    Array.from({ length: 4 }, async () => {
+      while (idx < paths.length) {
+        const nextPath = paths[idx++];
+        if (nextPath) {
+          await loadPlaceAudioBuffer(context, nextPath);
+        }
+      }
+    }),
+  );
+}
+
+function tryPlayGroundStepAsset(
+  context: AudioContext,
+  ground: GroundKind,
+  volume: number,
+): boolean {
+  const resolved = getResolvedBufferMap(context);
+  const available: Array<{ variation: number; buffer: AudioBuffer }> = [];
+  for (let i = 1; i <= FOOTSTEP_VARIATIONS_PER_GROUND; i += 1) {
+    const path = getFootstepAssetPath(ground, i);
+    const buffer = resolved.get(path);
+    if (buffer) {
+      available.push({ variation: i, buffer });
+    } else {
+      // Warm in background if not yet requested.
+      void loadPlaceAudioBuffer(context, path);
+    }
+  }
+  if (available.length === 0) {
+    return false;
+  }
+  const lastVar = lastFootstepVariationByGround.get(ground);
+  const pool =
+    available.length > 1 && lastVar !== undefined
+      ? available.filter((entry) => entry.variation !== lastVar)
+      : available;
+  const chosen = pool[Math.floor(Math.random() * pool.length)] ?? available[0];
+  if (!chosen) {
+    return false;
+  }
+  lastFootstepVariationByGround.set(ground, chosen.variation);
+
+  const source = context.createBufferSource();
+  source.buffer = chosen.buffer;
+  source.playbackRate.value = 0.93 + Math.random() * 0.14;
+  const gain = context.createGain();
+  gain.gain.value = Math.max(0, Math.min(1, volume * (0.88 + Math.random() * 0.24)));
+  source.connect(gain);
+  gain.connect(context.destination);
+  source.onended = () => {
+    source.disconnect();
+    gain.disconnect();
+  };
+  source.start();
+  return true;
+}
 
 let noiseBuffer: AudioBuffer | null = null;
 
@@ -65,6 +242,13 @@ function tone(
 
 /** One footstep on the given ground. */
 export function playGroundStep(context: AudioContext, ground: GroundKind, volume: number): void {
+  if (tryPlayGroundStepAsset(context, ground, volume)) {
+    return;
+  }
+  playProceduralGroundStep(context, ground, volume);
+}
+
+function playProceduralGroundStep(context: AudioContext, ground: GroundKind, volume: number): void {
   const at = context.currentTime + 0.005;
   const out = context.createGain();
   out.gain.value = volume * (0.85 + Math.random() * 0.3);
@@ -155,6 +339,8 @@ interface Running {
   readonly output: GainNode;
   readonly stops: Array<() => void>;
   nextEventAt: number;
+  usesProceduralTick: boolean;
+  disposed: boolean;
 }
 
 const MAX_AMBIENCES = 3;
@@ -175,10 +361,55 @@ export class AmbienceLoops {
     output.gain.value = 0;
     output.gain.linearRampToValueAtTime(this.volume() * levelOf(kind), context.currentTime + 2.5);
     output.connect(context.destination);
-    const entry: Running = { kind, output, stops: [], nextEventAt: context.currentTime + 0.5 };
-    this.startBed(context, entry);
+    const entry: Running = {
+      kind,
+      output,
+      stops: [],
+      nextEventAt: context.currentTime + 0.5,
+      usesProceduralTick: false,
+      disposed: false,
+    };
     this.running.push(entry);
-    if (this.timer === null) this.timer = window.setInterval(() => this.tick(), 200);
+
+    const assetPath = `assets/audio/ambience/${kind}.mp3`;
+    const cachedBuffer = getResolvedBufferMap(context).get(assetPath);
+    if (cachedBuffer) {
+      this.startAssetLoop(context, entry, cachedBuffer);
+      return;
+    }
+
+    void loadPlaceAudioBuffer(context, assetPath).then((buffer) => {
+      if (entry.disposed || this.context !== context) return;
+      if (buffer) {
+        this.startAssetLoop(context, entry, buffer);
+        return;
+      }
+      entry.usesProceduralTick = true;
+      this.startBed(context, entry);
+      if (this.timer === null) this.timer = window.setInterval(() => this.tick(), 200);
+    });
+  }
+
+  private startAssetLoop(
+    context: AudioContext,
+    entry: Running,
+    buffer: AudioBuffer,
+  ): void {
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    // Start at a random phase so re-entering rooms feels organic.
+    const offset = buffer.duration > 0.5 ? Math.random() * (buffer.duration * 0.5) : 0;
+    source.connect(entry.output);
+    source.start(0, offset);
+    entry.stops.push(() => {
+      try {
+        source.stop();
+      } catch {
+        // Ignore already-stopped buffer sources.
+      }
+      source.disconnect();
+    });
   }
 
   /** The hero left the level (or sound was turned off). */
@@ -199,6 +430,7 @@ export class AmbienceLoops {
   }
 
   private stopEntry(entry: Running): void {
+    entry.disposed = true;
     const context = this.context;
     if (context) {
       entry.output.gain.cancelScheduledValues(context.currentTime);
@@ -295,6 +527,7 @@ export class AmbienceLoops {
     if (!context || context.state !== "running") return;
     const now = context.currentTime;
     for (const entry of this.running) {
+      if (!entry.usesProceduralTick) continue;
       if (entry.nextEventAt > now + 0.3) continue;
       const at = Math.max(now, entry.nextEventAt);
       entry.nextEventAt = at + this.event(context, entry, at);

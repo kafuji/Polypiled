@@ -1075,6 +1075,7 @@ class Nethack3DEngine implements Nethack3DEngineController {
 
       case "shield_effect": {
         this.systems.mapEffects.shieldEffect(data.x, data.y);
+        this.systems.audioHapticsPlatform.messageSoundHooks.playMagicResistSound();
         break;
       }
 
@@ -1084,6 +1085,7 @@ class Nethack3DEngine implements Nethack3DEngineController {
           data.x,
           data.y,
         );
+        this.systems.audioHapticsPlatform.messageSoundHooks.playSplashSound();
         break;
       }
 

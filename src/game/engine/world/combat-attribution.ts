@@ -839,7 +839,14 @@ export class CombatAttribution {
     }
 
     const damage = Math.max(1, Math.round(Math.abs(amount)));
-    this.dependencies.audioHapticsPlatform.messageSoundHooks.playDamageEffectSound(variant);
+    const isPlayerTarget =
+      x === this.dependencies.playerMovement.playerPos.x &&
+      y === this.dependencies.playerMovement.playerPos.y;
+    if (isPlayerTarget && variant === "hit") {
+      this.dependencies.audioHapticsPlatform.messageSoundHooks.playPlayerHurtSound();
+    } else {
+      this.dependencies.audioHapticsPlatform.messageSoundHooks.playDamageEffectSound(variant);
+    }
     const key = `${x},${y}`;
     const hadElevatedBillboard = this.dependencies.entityBillboards.monsterBillboards.has(key);
     if (variant === "defeat") {
@@ -864,7 +871,6 @@ export class CombatAttribution {
     }
     const useMonsterBillboardFlash =
       this.dependencies.damageFlashes.shouldUseMonsterBillboardDamageFlash(key);
-    const isPlayerTarget = x === this.dependencies.playerMovement.playerPos.x && y === this.dependencies.playerMovement.playerPos.y;
     const suppressPlayerTileFlash =
       isPlayerTarget && this.dependencies.engineState.clientOptions.tilesetMode === "tiles";
     const usePlayerBillboardFlash =

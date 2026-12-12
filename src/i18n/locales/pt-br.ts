@@ -464,6 +464,9 @@ export const ptBrOverrides = {
       "magic-cast": "Lançar magia",
       "magic-heal": "Cura mágica",
       "magic-buff": "Bônus mágico",
+      "player-hurt": "Jogador ferido",
+      "magic-resist": "Magia resistida",
+      "equip-item": "Equipar / desequipar",
     },
   },
   characterSheet: {

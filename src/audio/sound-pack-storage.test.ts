@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { strToU8, zipSync } from "fflate";
 
@@ -113,5 +115,88 @@ describe("sound pack selection across app restarts", () => {
     await storage.loadNh3dSoundPackStateFromIndexedDb();
     const imported = await storage.importNh3dSoundPackFromZip(packArchive("Imported sounds"));
     expect((await storage.loadNh3dSoundPackStateFromIndexedDb()).activePackId).toBe(imported.id);
+  });
+
+  it("preserves bundled audio files and variations when saving volume edits on the Default pack", async () => {
+    const richZip = zipSync({
+      "sounds/hit/base/hit1.mp3": new Uint8Array([1, 2, 3, 4]),
+      "sounds/hit/hit-var-2/hit2.mp3": new Uint8Array([5, 6, 7, 8]),
+      "manifest.json": strToU8(JSON.stringify({
+        schema: "nh3d-soundpack",
+        version: 2,
+        pack: {
+          name: "Default",
+          isDefault: true,
+          sounds: [{
+            key: "hit",
+            enabled: true,
+            volume: 0.9,
+            fileName: "hit1.mp3",
+            mimeType: "audio/mpeg",
+            source: "user",
+            archivePath: "sounds/hit/base/hit1.mp3",
+            variations: [{
+              id: "hit-var-2",
+              enabled: true,
+              volume: 0.8,
+              fileName: "hit2.mp3",
+              mimeType: "audio/mpeg",
+              source: "user",
+              archivePath: "sounds/hit/hit-var-2/hit2.mp3",
+            }],
+          }],
+        },
+      })),
+    });
+    vi.mocked(fetch).mockResolvedValue({
+      ok: true,
+      blob: async () => new Blob([new Uint8Array(richZip)], { type: "application/zip" }),
+    } as Response);
+
+    const storage = await import("./sound-pack-storage");
+    const initial = await storage.loadNh3dSoundPackStateFromIndexedDb();
+    const defaultPack = initial.packs.find((pack) => pack.isDefault)!;
+    expect(defaultPack.sounds.hit.variations).toHaveLength(1);
+
+    const edited = storage.cloneNh3dSoundPack(defaultPack);
+    edited.sounds.hit.volume = 0.4;
+    edited.sounds.hit.variations[0]!.volume = 0.35;
+    const saved = await storage.saveNh3dSoundPackToIndexedDb(edited);
+
+    expect(saved.sounds.hit.volume).toBe(0.4);
+    expect(saved.sounds.hit.source).toBe("user");
+    expect(saved.sounds.hit.variations).toHaveLength(1);
+    expect(saved.sounds.hit.variations[0]!.volume).toBe(0.35);
+    expect(await storage.loadStoredNh3dSoundBlob(saved.sounds.hit.path)).not.toBeNull();
+    expect(await storage.loadStoredNh3dSoundBlob(saved.sounds.hit.variations[0]!.path)).not.toBeNull();
+  });
+
+  it("ships a valid Default.soundpack.zip covering every defined sound key with decodable audio", async () => {
+    const zipBytes = fs.readFileSync(
+      path.resolve(process.cwd(), "public/soundpacks/Default.soundpack.zip"),
+    );
+    vi.mocked(fetch).mockResolvedValue({
+      ok: true,
+      blob: async () => new Blob([new Uint8Array(zipBytes)], { type: "application/zip" }),
+    } as Response);
+
+    const storage = await import("./sound-pack-storage");
+    const state = await storage.loadNh3dSoundPackStateFromIndexedDb();
+    const defaultPack = state.packs.find((pack) => pack.isDefault)!;
+    expect(defaultPack).toBeDefined();
+
+    for (const definition of storage.nh3dSoundEffectDefinitions) {
+      const sound = defaultPack.sounds[definition.key];
+      expect(sound, `missing assignment for ${definition.key}`).toBeDefined();
+      expect(sound.enabled, `${definition.key} should be enabled`).toBe(true);
+      expect(sound.source, `${definition.key} should have bundled audio`).toBe("user");
+      const baseBlob = await storage.loadStoredNh3dSoundBlob(sound.path);
+      expect(baseBlob?.size ?? 0, `${definition.key} base blob empty`).toBeGreaterThan(1000);
+      for (const variation of sound.variations) {
+        expect(variation.enabled).toBe(true);
+        const varBlob = await storage.loadStoredNh3dSoundBlob(variation.path);
+        expect(varBlob?.size ?? 0, `${variation.id} blob empty`).toBeGreaterThan(1000);
+      }
+    }
   });
 });

@@ -447,6 +447,9 @@ export const ru = {
       "magic-cast": "Применение магии",
       "magic-heal": "Лечение магией",
       "magic-buff": "Усиление магией",
+      "player-hurt": "Игрок ранен",
+      "magic-resist": "Сопротивление магии",
+      "equip-item": "Надеть / снять предмет",
     },
   },
   characterSheet: {

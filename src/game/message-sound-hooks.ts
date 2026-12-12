@@ -28,6 +28,22 @@ type WebAudioPlaybackResult =
   | "not-ready"
   | "failed";
 
+const fixedPitchSoundKeys = new Set<Nh3dSoundEffectKey>([
+  "level-up",
+  "prayer",
+  "shop-bell",
+  "magic-heal",
+  "status-recovered",
+  "find-hidden",
+]);
+
+function resolvePlaybackRateJitter(soundKey: Nh3dSoundEffectKey): number {
+  if (fixedPitchSoundKeys.has(soundKey)) {
+    return 1;
+  }
+  return 0.95 + Math.random() * 0.1;
+}
+
 export class MessageSoundHooks {
   private readonly isSoundEnabled: () => boolean;
   private readonly debounceMs: number;
@@ -99,12 +115,38 @@ export class MessageSoundHooks {
     void this.playSoundEffect("hit");
   }
 
+  public playPlayerHurtSound(): void {
+    void this.playSoundEffect("player-hurt");
+  }
+
+  public playMagicResistSound(): void {
+    void this.playSoundEffect("magic-resist");
+  }
+
+  public playSplashSound(): void {
+    void this.playSoundEffect("splash");
+  }
+
   public playOtherMonsterKilledSound(): void {
     void this.playSoundEffect("monster-killed-other");
   }
 
   public playPlayerFootstepSound(): void {
     void this.playSoundEffect("player-walk");
+  }
+
+  /**
+   * Polypiled: run an audio task (such as preloading decoded buffers) using the
+   * gameplay AudioContext even before a user gesture resumes playback.
+   */
+  public withAudioContext(task: (context: AudioContext) => void): void {
+    const context = this.ensureAudioContext();
+    if (!context || this.disposed || !this.isSoundEnabled()) return;
+    try {
+      task(context);
+    } catch (error) {
+      console.warn("Unable to run audio context task.", error);
+    }
   }
 
   /**
@@ -449,6 +491,7 @@ export class MessageSoundHooks {
     const webAudioResult = await this.tryPlaySoundEffectViaWebAudio(
       sourceUrl,
       effectiveVolume,
+      resolvePlaybackRateJitter(soundKey),
     );
     if (webAudioResult === "played" || webAudioResult === "not-ready") {
       return;
@@ -572,6 +615,7 @@ export class MessageSoundHooks {
   private async tryPlaySoundEffectViaWebAudio(
     sourceUrl: string,
     volume: number,
+    playbackRate: number = 1,
   ): Promise<WebAudioPlaybackResult> {
     const context = this.ensureAudioContext();
     if (!context) {
@@ -594,6 +638,14 @@ export class MessageSoundHooks {
     try {
       const source = context.createBufferSource();
       source.buffer = buffer;
+      if (
+        source.playbackRate &&
+        Number.isFinite(playbackRate) &&
+        playbackRate > 0 &&
+        playbackRate !== 1
+      ) {
+        source.playbackRate.value = playbackRate;
+      }
       const gainNode = context.createGain();
       gainNode.gain.value = volume;
       source.connect(gainNode);
