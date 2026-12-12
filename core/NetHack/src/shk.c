@@ -134,8 +134,13 @@ staticfn struct monst *shk_defense_target(struct monst *);
 staticfn int shk_defend_customer(struct monst *);
 staticfn boolean shk_can_appraise(struct monst *, struct obj *);
 staticfn int shk_appraise_ok(struct obj *);
-staticfn long shk_appraisal_fee(struct monst *, struct obj *);
-staticfn boolean shk_appraise(struct monst *);
+staticfn boolean shk_can_repair(struct monst *, struct obj *);
+staticfn int shk_repair_ok(struct obj *);
+staticfn long shk_service_fee(struct monst *, long);
+staticfn boolean shk_charge_service(struct monst *, long, boolean);
+staticfn void shk_appraise(struct monst *);
+staticfn void shk_repair(struct monst *);
+staticfn boolean shk_services(struct monst *);
 
 /*
         invariants: obj->unpaid iff onbill(obj) [unless bp->useup]
@@ -5634,6 +5639,11 @@ shk_chat(struct monst *shkp)
     }
 
     eshk = ESHK(shkp);
+    /* Polypiled: in the shop, a peaceful shopkeeper asks what the hero
+       wants -- identification, repairs or a chat -- so the services are
+       always on offer instead of only when the conditions happen to hold */
+    if (!ANGRY(shkp) && !eshk->following && shk_services(shkp))
+        return;
     if (ANGRY(shkp)) {
         pline("%s %s how much %s dislikes %s customers.",
               Shknam(shkp),
@@ -5669,8 +5679,6 @@ shk_chat(struct monst *shkp)
               Shknam(shkp),
               (!Deaf && !muteshk(shkp)) ? "reminds you" : "indicates",
               noit_mhim(shkp), eshk->debit, currency(eshk->debit));
-    } else if (shk_appraise(shkp)) {
-        ; /* Polypiled: the shopkeeper offered to identify something */
     } else if (eshk->credit) {
         pline("%s encourages you to use your %ld %s of credit.",
               Shknam(shkp), eshk->credit, currency(eshk->credit));
@@ -5701,10 +5709,11 @@ shk_chat(struct monst *shkp)
 
 RESTORE_WARNING_FORMAT_NONLITERAL
 
-/* Polypiled: shopkeepers identify, for a fee, the kinds of goods their shop
-   deals in.  Only the type of the item is learned; its curse status and
-   enchantment stay unknown. */
-static struct monst *appraiser = (struct monst *) 0;
+/* Polypiled: shopkeepers identify and repair, for a fee, the kinds of goods
+   their shop deals in.  Identifying teaches only the type of the item; its
+   curse status and enchantment stay unknown.  Repairing removes rust,
+   corrosion, burns and rot. */
+static struct monst *service_shk = (struct monst *) 0;
 
 staticfn boolean
 shk_can_appraise(struct monst *shkp, struct obj *obj)
@@ -5718,19 +5727,34 @@ shk_can_appraise(struct monst *shkp, struct obj *obj)
 staticfn int
 shk_appraise_ok(struct obj *obj)
 {
-    if (!obj || !appraiser)
+    if (!obj || !service_shk)
         return GETOBJ_EXCLUDE;
-    return shk_can_appraise(appraiser, obj) ? GETOBJ_SUGGEST
+    return shk_can_appraise(service_shk, obj) ? GETOBJ_SUGGEST
+                                              : GETOBJ_EXCLUDE;
+}
+
+staticfn boolean
+shk_can_repair(struct monst *shkp, struct obj *obj)
+{
+    return (boolean) (obj->where == OBJ_INVENT && obj->oclass != COIN_CLASS
+                      && !obj->unpaid && (obj->oeroded || obj->oeroded2)
+                      && saleable(shkp, obj));
+}
+
+staticfn int
+shk_repair_ok(struct obj *obj)
+{
+    if (!obj || !service_shk)
+        return GETOBJ_EXCLUDE;
+    return shk_can_repair(service_shk, obj) ? GETOBJ_SUGGEST
                                             : GETOBJ_EXCLUDE;
 }
 
-/* the item's list price, at least 50; a general store charges half again
-   as much and the black market twice as much */
+/* a general store charges half again as much and the black market twice
+   as much */
 staticfn long
-shk_appraisal_fee(struct monst *shkp, struct obj *obj)
+shk_service_fee(struct monst *shkp, long fee)
 {
-    long fee = max((long) objects[obj->otyp].oc_cost, 50L);
-
     if (ESHK(shkp)->shoptype == SHOPBASE)
         fee += fee / 2L;
     else if (ESHK(shkp)->shoptype == FENCESHOP)
@@ -5738,33 +5762,14 @@ shk_appraisal_fee(struct monst *shkp, struct obj *obj)
     return fee;
 }
 
-/* returns TRUE when the shopkeeper made the offer (even if declined) */
+/* asks the hero to pay for a service; TRUE once the fee is paid */
 staticfn boolean
-shk_appraise(struct monst *shkp)
+shk_charge_service(struct monst *shkp, long fee, boolean repairing)
 {
-    struct obj *otmp;
-    long fee;
     char qbuf[QBUFSZ];
-    boolean talks = (!Deaf && !muteshk(shkp));
 
-    if (!inhishop(shkp) || !strchr(u.ushops, ESHK(shkp)->shoproom))
-        return FALSE;
-    for (otmp = gi.invent; otmp; otmp = otmp->nobj)
-        if (shk_can_appraise(shkp, otmp))
-            break;
-    if (!otmp)
-        return FALSE;
-
-    pline("%s offers to identify your goods, for a fee.", Shknam(shkp));
-    appraiser = shkp;
-    otmp = getobj("have identified", shk_appraise_ok, GETOBJ_NOFLAGS);
-    appraiser = (struct monst *) 0;
-    if (!otmp || !shk_can_appraise(shkp, otmp))
-        return TRUE;
-
-    fee = shk_appraisal_fee(shkp, otmp);
     if (money_cnt(gi.invent) < fee) {
-        if (talks) {
+        if (!Deaf && !muteshk(shkp)) {
             SetVoice(shkp, 0, 80, 0);
             verbalize("That would cost you %ld %s.  Come back when you have it.",
                       fee, currency(fee));
@@ -5772,19 +5777,129 @@ shk_appraise(struct monst *shkp)
             pline("%s shakes %s %s in refusal.", Shknam(shkp),
                   noit_mhis(shkp), mbodypart(shkp, HEAD));
         }
-        return TRUE;
+        return FALSE;
     }
-    Sprintf(qbuf, "Identifying that costs %ld %s.  Pay?", fee, currency(fee));
+    Snprintf(qbuf, sizeof qbuf,
+             repairing ? "Repairing that costs %ld %s.  Pay?"
+                       : "Identifying that costs %ld %s.  Pay?",
+             fee, currency(fee));
     if (y_n(qbuf) != 'y')
-        return TRUE;
-
+        return FALSE;
     (void) money2mon(shkp, fee);
     disp.botl = TRUE;
+    return TRUE;
+}
+
+/* the fee is the item's list price, at least 50 */
+staticfn void
+shk_appraise(struct monst *shkp)
+{
+    struct obj *otmp;
+    long fee;
+
+    for (otmp = gi.invent; otmp; otmp = otmp->nobj)
+        if (shk_can_appraise(shkp, otmp))
+            break;
+    if (!otmp) {
+        pline("%s finds nothing of yours to identify"
+              " among the kinds of goods this shop deals in.",
+              Shknam(shkp));
+        return;
+    }
+    service_shk = shkp;
+    otmp = getobj("have identified", shk_appraise_ok, GETOBJ_NOFLAGS);
+    service_shk = (struct monst *) 0;
+    if (!otmp || !shk_can_appraise(shkp, otmp))
+        return;
+    fee = max((long) objects[otmp->otyp].oc_cost, 50L);
+    if (!shk_charge_service(shkp, shk_service_fee(shkp, fee), FALSE))
+        return;
+
     pline("%s takes a close look at it.", Shknam(shkp));
     otmp->dknown = 1;
     makeknown(otmp->otyp);
     prinv((char *) 0, otmp, 0L);
     update_inventory();
+}
+
+/* the fee is half the item's list price, at least 25, for each level of
+   damage */
+staticfn void
+shk_repair(struct monst *shkp)
+{
+    struct obj *otmp;
+    long fee;
+
+    for (otmp = gi.invent; otmp; otmp = otmp->nobj)
+        if (shk_can_repair(shkp, otmp))
+            break;
+    if (!otmp) {
+        pline("%s finds nothing of yours to repair"
+              " among the kinds of goods this shop deals in.",
+              Shknam(shkp));
+        return;
+    }
+    service_shk = shkp;
+    otmp = getobj("have repaired", shk_repair_ok, GETOBJ_NOFLAGS);
+    service_shk = (struct monst *) 0;
+    if (!otmp || !shk_can_repair(shkp, otmp))
+        return;
+    fee = max((long) objects[otmp->otyp].oc_cost / 2L, 25L)
+          * (long) (otmp->oeroded + otmp->oeroded2);
+    if (!shk_charge_service(shkp, shk_service_fee(shkp, fee), TRUE))
+        return;
+
+    pline("%s works on it for a while.", Shknam(shkp));
+    otmp->oeroded = otmp->oeroded2 = 0;
+    if (otmp->owornmask & W_ARMOR)
+        find_ac();
+    prinv((char *) 0, otmp, 0L);
+    update_inventory();
+}
+
+/* the menu of services; FALSE when the hero is outside the shop or just
+   wants to chat */
+staticfn boolean
+shk_services(struct monst *shkp)
+{
+    winid win;
+    anything any;
+    menu_item *pick = (menu_item *) 0;
+    char prompt[QBUFSZ];
+    int n, choice;
+
+    if (!inhishop(shkp) || !strchr(u.ushops, ESHK(shkp)->shoproom)
+        || helpless(shkp))
+        return FALSE;
+
+    win = create_nhwindow(NHW_MENU);
+    start_menu(win, MENU_BEHAVE_STANDARD);
+    any = cg.zeroany;
+    any.a_int = 1;
+    add_menu(win, &nul_glyphinfo, &any, 'i', 0, ATR_NONE, NO_COLOR,
+             "Identify an item.", MENU_ITEMFLAGS_NONE);
+    any.a_int = 2;
+    add_menu(win, &nul_glyphinfo, &any, 'r', 0, ATR_NONE, NO_COLOR,
+             "Repair an item.", MENU_ITEMFLAGS_NONE);
+    any.a_int = 3;
+    add_menu(win, &nul_glyphinfo, &any, 'c', 0, ATR_NONE, NO_COLOR,
+             "Just chat.", MENU_ITEMFLAGS_NONE);
+    Snprintf(prompt, sizeof prompt, "What do you ask %s for?",
+             shkname(shkp));
+    end_menu(win, prompt);
+    n = select_menu(win, PICK_ONE, &pick);
+    destroy_nhwindow(win);
+    if (n <= 0)
+        return TRUE;
+    choice = pick[0].item.a_int;
+    free((genericptr_t) pick);
+
+    if (choice == 1)
+        shk_appraise(shkp);
+    else if (choice == 2)
+        shk_repair(shkp);
+    else
+        return FALSE;
     return TRUE;
 }
 

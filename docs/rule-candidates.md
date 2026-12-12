@@ -86,8 +86,8 @@ One line each, grouped by theme; `rule-changes.md` has the details.
 - No mimics among the stock.
 - The shopkeeper protects customers from hostile monsters.
 - Shops restock while the hero is away.
-- Paid identification: the shopkeeper identifies the kinds of goods the shop
-  deals in, for a fee.
+- Shop services: chatting with the shopkeeper offers paid identification
+  and repair of the kinds of goods the shop deals in.
 - The shopkeeper takes back goods a pet carries to the door.
 - Pick-axes and steeds are allowed in; only invisibility is refused.
 
