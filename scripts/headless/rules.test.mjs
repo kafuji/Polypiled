@@ -299,6 +299,50 @@ describe('rule changes', { concurrency: true }, () => {
     assert.deepEqual((await game.inventory()).floor.map(object => object.name), ['20 rocks']);
   });
 
+  test('Shop services: chatting with the shopkeeper in the shop offers identification and repairs', async t => {
+    const { game } = await debugGame(t);
+    await game.levelTeleport(2); // seed 5: a hardware store
+    const { monsters } = await game.reveal();
+    const shk = monsters.find(monster => monster.name === 'shopkeeper');
+    let step;
+    for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+      let result = await game.teleport(shk.x + dx, shk.y + dy);
+      while (result.prompt.kind !== 'command') result = await game.act({ dismiss: true });
+      const { hero } = await game.observe({ map: false });
+      if (hero.x === shk.x + dx && hero.y === shk.y + dy) { step = steps[`${-dx},${-dy}`]; break; }
+    }
+    assert.ok(step, 'the hero stands next to the shopkeeper, inside the shop');
+    await game.wish('2000 gold pieces');
+    // The shopkeeper steps about by the door, so look for it before each chat.
+    const chat = async () => {
+      const { hero, monsters } = await game.observe({ map: false });
+      const keeper = monsters.find(monster => monster.peaceful && steps[`${monster.x - hero.x},${monster.y - hero.y}`]);
+      await game.act({ extended: 'chat' });
+      return game.act({ move: steps[`${keeper.x - hero.x},${keeper.y - hero.y}`] });
+    };
+    const service = async (index, pattern) => {
+      const menu = await chat();
+      assert.deepEqual(menu.prompt.items.map(entry => entry.text), ['Identify an item.', 'Repair an item.', 'Just chat.']);
+      const picked = await game.act({ select: [{ index: menu.prompt.items[index].index }] });
+      return picked.prompt.items ? game.act({ select: [{ index: menuItem(picked, pattern).index }] }) : picked;
+    };
+    // Nothing to work on: the shopkeeper says so instead of staying silent.
+    let result = await service(1, /./);
+    assert.ok(texts(result).some(text => /nothing of yours to repair/.test(text)), texts(result).join(' / '));
+
+    const whistle = await wishFor(game, 'uncursed magic whistle');
+    result = await service(0, /whistle/);
+    assert.equal(result.prompt.kind, 'yn');
+    result = await game.act({ answer: 'y' });
+    assert.ok(texts(result).some(text => /magic whistle/.test(text)), texts(result).join(' / '));
+
+    await wishFor(game, 'very rusty pick-axe');
+    result = await service(1, /rusty pick-axe/);
+    assert.match(result.prompt.text, /^Repairing that costs 50 zorkmids/);
+    result = await game.act({ answer: 'y' });
+    assert.ok(!/rusty/.test((await item(game, /pick-axe/)).name), 'the rust is gone');
+  });
+
   test('Pet orders: chatting with a pet opens its orders', async t => {
     const { game, observation } = await debugGame(t);
     const pet = observation.monsters.find(monster => monster.pet);

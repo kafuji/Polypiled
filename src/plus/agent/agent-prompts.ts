@@ -14,7 +14,7 @@ The game is Polypiled, a NetHack 5.0 variant. What differs from NetHack 5.0:
 - Lowered characteristics slowly recover by themselves. Spells are never forgotten.
 - Fire, cold and lightning destroy about half as many items.
 - Putting a known bag of holding (or wand of cancellation, bag of tricks) into a known bag of holding asks first.
-- Shopkeepers protect customers, restock, and identify goods for a fee when you #chat; pets cannot shoplift.
+- Shopkeepers protect customers, restock, and identify or repair goods for a fee when you #chat (a menu); pets cannot shoplift.
 - Priests read the blessed/cursed state of all you carry for a fee when you #chat.
 - #chat with a pet gives it orders (stay, follow, fetch, take an item).
 - Every game has a set-piece "midway" level at depth 13-16 and a thieves' den with a black market just above Medusa.

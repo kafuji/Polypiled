@@ -69,8 +69,8 @@ export const MESSAGE_HINTS: ReadonlyArray<{ readonly pattern: RegExp; readonly h
     hint: {
       id: "shop",
       icon: "🏪",
-      en: "A shop: pick things up to see their price, then #chat or pay with p. Leaving with unpaid goods angers the shopkeeper.",
-      ja: "店です。物を拾うと値段が分かり、p で支払います。代金を払わずに出ると店主が怒ります。未識別品の値段は📜冒険記録の値段メモにたまります。",
+      en: "A shop: pick things up to see their price and pay with p. #chat with the shopkeeper to have goods identified or repaired. Leaving with unpaid goods angers the shopkeeper.",
+      ja: "店です。物を拾うと値段が分かり、p で支払います。店主に #chat で話しかけると識別や修理を頼めます。代金を払わずに出ると店主が怒ります。未識別品の値段は📜冒険記録の値段メモにたまります。",
     },
   },
   {

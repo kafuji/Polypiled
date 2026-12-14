@@ -190,11 +190,17 @@ ends at the next attack. (`artifacts_feud()` in `artifact.c`,
   refills some empty shelves with the shop's kind of goods: 15% per spot per
   1,000 turns, up to 50%. Shops with an angry or absent shopkeeper, and the
   black market, do not restock. (`restock_shops()` in `shknam.c`)
-- **Paid identification.** Chatting with a shopkeeper in the shop offers to
-  identify goods of the kinds the shop deals in. The fee is the item's list
-  price, at least 50; general stores charge 1.5 times that and the black
-  market twice. Only the item's kind is learned: not its blessed/cursed
-  status, enchantment or charges. (`shk_appraise()` in `shk.c`)
+- **Shop services.** Chatting with a peaceful shopkeeper from inside the
+  shop opens a menu: identify an item, repair an item, or just chat (the
+  vanilla small talk, bill and credit reminders). Both services take only
+  the kinds of goods the shop deals in, and the shopkeeper says so when the
+  hero carries nothing that qualifies. General stores charge 1.5 times the
+  fee and the black market twice. (`shk_services()` in `shk.c`)
+  - *Identification*: the fee is the item's list price, at least 50. Only
+    the item's kind is learned: not its blessed/cursed status, enchantment
+    or charges.
+  - *Repair*: removes rust, corrosion, burns and rot. The fee is half the
+    item's list price, at least 25, for each level of damage.
 - **Pets don't shoplift.** A pet that picks up unpaid goods inside the shop
   is stopped at the door, and the shopkeeper takes them back and puts them
   back on the shelves ("That stays in the shop!"). The goods are marked when
